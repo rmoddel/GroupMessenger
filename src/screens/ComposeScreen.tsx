@@ -8,11 +8,24 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { Group, RootStackParamList, SendingProgress, DELAY_OPTIONS } from '../types';
+import {
+  Group,
+  RootStackParamList,
+  SendingProgress,
+  SendMode,
+  TwilioWorkspaceConfig,
+} from '../types';
 import { getGroup } from '../services/storage';
 import { sendBulkSms, requestSmsPermission } from '../services/sms';
+import {
+  getAppSettings,
+  getPreferredTwilioWorkspace,
+  updateDefaultSendMode,
+} from '../services/settings';
+import { sendBulkTwilioMessages } from '../services/twilio';
 import { DelaySelector } from '../components/DelaySelector';
 
 type RouteProps = RouteProp<RootStackParamList, 'Compose'>;
@@ -22,9 +35,12 @@ export function ComposeScreen() {
   const route = useRoute<RouteProps>();
   const [group, setGroup] = useState<Group | null>(null);
   const [message, setMessage] = useState('');
-  const [delay, setDelay] = useState(DELAY_OPTIONS[1].value); // Default 10 seconds
+  const [delay, setDelay] = useState(10000); // Default 10 seconds
   const [progress, setProgress] = useState<SendingProgress | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sendMode, setSendMode] = useState<SendMode>(Platform.OS === 'ios' ? 'twilio' : 'phone');
+  const [deviceId, setDeviceId] = useState('');
+  const [workspace, setWorkspace] = useState<TwilioWorkspaceConfig | null>(null);
   const cancelTokenRef = useRef({ cancelled: false });
 
   useEffect(() => {
@@ -36,8 +52,15 @@ export function ComposeScreen() {
 
   const loadGroup = async () => {
     try {
-      const data = await getGroup(route.params.groupId);
+      const [data, settings, preferredWorkspace] = await Promise.all([
+        getGroup(route.params.groupId),
+        getAppSettings(),
+        getPreferredTwilioWorkspace(),
+      ]);
       setGroup(data);
+      setDeviceId(settings.deviceId);
+      setWorkspace(preferredWorkspace);
+      setSendMode(Platform.OS === 'ios' ? 'twilio' : settings.defaultSendMode);
       if (data) {
         navigation.setOptions({ title: `Message ${data.name}` });
       }
@@ -48,12 +71,12 @@ export function ComposeScreen() {
     }
   };
 
-  const handleSend = async () => {
+  const handlePhonePermissionCheck = async () => {
     if (!group) return;
 
     if (!message.trim()) {
       Alert.alert('Empty Message', 'Please enter a message to send.');
-      return;
+      return false;
     }
 
     const hasPermission = await requestSmsPermission();
@@ -62,8 +85,14 @@ export function ComposeScreen() {
         'Permission Required',
         'SMS permission is required to send messages. Please grant permission in settings.'
       );
-      return;
+      return false;
     }
+
+    return true;
+  };
+
+  const handlePhoneSend = async () => {
+    if (!group) return;
 
     Alert.alert(
       'Send Messages',
@@ -116,6 +145,104 @@ export function ComposeScreen() {
         },
       ]
     );
+  };
+
+  const handleTwilioSend = async () => {
+    if (!group) return;
+    if (!workspace) {
+      Alert.alert(
+        'Twilio Not Configured',
+        'Save a Twilio workspace in Delivery Settings before using the Twilio send path.'
+      );
+      return;
+    }
+
+    Alert.alert(
+      'Send With Twilio',
+      `Send "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}" to ${group.contacts.length} contacts using workspace "${workspace.workspaceName || workspace.workspaceCode}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Send',
+          onPress: async () => {
+            cancelTokenRef.current = { cancelled: false };
+            setProgress({
+              total: group.contacts.length,
+              sent: 0,
+              currentContact: 'Submitting to Twilio backend',
+              isSending: true,
+              isCancelled: false,
+            });
+
+            try {
+              const result = await sendBulkTwilioMessages(
+                {
+                  groupName: group.name,
+                  body: message,
+                  recipients: group.contacts.map(contact => ({
+                    name: contact.name,
+                    phoneNumber: contact.phoneNumber,
+                  })),
+                  workspace,
+                  deviceId,
+                },
+                cancelTokenRef.current
+              );
+
+              setProgress({
+                total: group.contacts.length,
+                sent: result.sent,
+                currentContact: null,
+                isSending: false,
+                isCancelled: cancelTokenRef.current.cancelled,
+              });
+
+              const failedNames = result.results
+                .filter(item => item.status !== 'queued' && item.status !== 'sent')
+                .map(item => item.name)
+                .slice(0, 5)
+                .join(', ');
+
+              let resultMessage = `Queued/Sent: ${result.sent}`;
+              if (result.failed > 0) {
+                const moreCount = result.failed > 5 ? ` (+${result.failed - 5} more)` : '';
+                resultMessage += `\nFailed: ${result.failed}\n\nFailed contacts: ${failedNames}${moreCount}`;
+              }
+
+              setProgress(null);
+              Alert.alert(
+                result.failed > 0 ? 'Twilio Completed with Errors' : 'Twilio Accepted',
+                `${resultMessage}\n\nCheck Message Activity for delivery updates and replies.`
+              );
+              navigation.goBack();
+            } catch (err: any) {
+              setProgress(null);
+              Alert.alert('Twilio Send Failed', err.message || 'Failed to send with Twilio');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSend = async () => {
+    if (!group) return;
+
+    if (!message.trim()) {
+      Alert.alert('Empty Message', 'Please enter a message to send.');
+      return;
+    }
+
+    if (sendMode === 'phone') {
+      const hasPermission = await handlePhonePermissionCheck();
+      if (!hasPermission) {
+        return;
+      }
+      await handlePhoneSend();
+      return;
+    }
+
+    await handleTwilioSend();
   };
 
   const handleCancel = () => {
@@ -177,6 +304,60 @@ export function ComposeScreen() {
         </Text>
       </View>
 
+      <View style={styles.modeCard}>
+        <Text style={styles.label}>Send path:</Text>
+        <View style={styles.modeRow}>
+          {Platform.OS === 'android' ? (
+            <TouchableOpacity
+              style={[
+                styles.modeOption,
+                sendMode === 'phone' && styles.modeOptionSelected,
+              ]}
+              onPress={async () => {
+                setSendMode('phone');
+                await updateDefaultSendMode('phone');
+              }}
+            >
+              <Text
+                style={[
+                  styles.modeOptionText,
+                  sendMode === 'phone' && styles.modeOptionTextSelected,
+                ]}
+              >
+                Phone SMS
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <TouchableOpacity
+            style={[
+              styles.modeOption,
+              sendMode === 'twilio' && styles.modeOptionSelected,
+            ]}
+            onPress={async () => {
+              setSendMode('twilio');
+              await updateDefaultSendMode('twilio');
+            }}
+          >
+            <Text
+              style={[
+                styles.modeOptionText,
+                sendMode === 'twilio' && styles.modeOptionTextSelected,
+              ]}
+            >
+              Twilio
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.modeHelp}>
+          {sendMode === 'phone'
+            ? 'Messages are sent directly from this Android device using the existing local flow.'
+            : workspace
+              ? `Using workspace ${workspace.workspaceName || workspace.workspaceCode}`
+              : 'No Twilio workspace saved yet. Configure one in Delivery Settings.'}
+        </Text>
+      </View>
+
       <View style={styles.inputContainer}>
         <Text style={styles.label}>Your message:</Text>
         <TextInput
@@ -228,6 +409,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1565c0',
   },
+  modeCard: {
+    backgroundColor: '#fff6ef',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#f3d0b8',
+  },
   inputContainer: {
     backgroundColor: '#fff',
     borderRadius: 12,
@@ -239,6 +428,34 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#333',
     marginBottom: 12,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    marginBottom: 12,
+  },
+  modeOption: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#f1c29f',
+    borderRadius: 24,
+    marginRight: 10,
+  },
+  modeOptionSelected: {
+    backgroundColor: '#9a3412',
+    borderColor: '#9a3412',
+  },
+  modeOptionText: {
+    color: '#7c2d12',
+    fontWeight: '600',
+  },
+  modeOptionTextSelected: {
+    color: '#fff',
+  },
+  modeHelp: {
+    color: '#7c2d12',
+    lineHeight: 20,
   },
   input: {
     borderWidth: 1,

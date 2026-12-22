@@ -1,6 +1,15 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { DELAY_OPTIONS } from '../types';
+
+// Legacy delay options - will be removed when batching is fully integrated
+const DELAY_OPTIONS = [
+  { label: '5 sec', value: 5000 },
+  { label: '10 sec', value: 10000 },
+  { label: '15 sec', value: 15000 },
+  { label: '30 sec', value: 30000 },
+  { label: '45 sec', value: 45000 },
+  { label: '60 sec', value: 60000 },
+];
 
 interface Props {
   selectedDelay: number;

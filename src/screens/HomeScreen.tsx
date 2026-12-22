@@ -58,6 +58,26 @@ export function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.topPanel}>
+        <View style={styles.topCopy}>
+          <Text style={styles.topEyebrow}>Group delivery</Text>
+          <Text style={styles.topTitle}>Send from your phone or through Twilio.</Text>
+        </View>
+        <View style={styles.topActions}>
+          <TouchableOpacity
+            style={styles.topButton}
+            onPress={() => navigation.navigate('Settings')}
+          >
+            <Text style={styles.topButtonText}>Settings</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.topButtonMuted}
+            onPress={() => navigation.navigate('Activity')}
+          >
+            <Text style={styles.topButtonMutedText}>Activity</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
       <FlatList
         data={groups}
         keyExtractor={item => item.id}
@@ -95,6 +115,57 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  topPanel: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  topCopy: {
+    backgroundColor: '#17325c',
+    borderRadius: 22,
+    padding: 18,
+  },
+  topEyebrow: {
+    color: '#e8c08f',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  topTitle: {
+    color: '#fff',
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: '700',
+  },
+  topActions: {
+    flexDirection: 'row',
+    marginTop: 12,
+  },
+  topButton: {
+    backgroundColor: '#d56f3e',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginRight: 10,
+  },
+  topButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  topButtonMuted: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#dce2ec',
+  },
+  topButtonMutedText: {
+    color: '#17325c',
+    fontWeight: '700',
   },
   list: {
     paddingVertical: 10,

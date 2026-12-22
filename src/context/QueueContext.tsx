@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import { QueueState } from '../types';
 import { getQueueState, cancelQueue, resumeQueue, dismissInterrupted } from '../services/queue';
+import { saveMessageRecord } from '../services/history';
 
 interface QueueContextValue {
   state: QueueState | null;
@@ -24,8 +25,24 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
     const progressSub = emitter.addListener('QueueProgress', (event: QueueState) => {
       setState(event);
     });
-    const completeSub = emitter.addListener('QueueComplete', (event: QueueState) => {
+    const completeSub = emitter.addListener('QueueComplete', async (event: QueueState) => {
       setState(event);
+      // Save message history when queue completes
+      if (event && !event.isInterrupted) {
+        try {
+          await saveMessageRecord({
+            groupId: event.groupId,
+            groupName: event.groupName,
+            body: event.message,
+            sentAt: Date.now(),
+            recipientCount: event.items?.length || 0,
+            successCount: event.successCount,
+            failedCount: event.failedCount,
+          });
+        } catch (err) {
+          console.error('Failed to save message history:', err);
+        }
+      }
     });
 
     return () => {

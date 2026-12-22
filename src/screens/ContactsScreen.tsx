@@ -12,14 +12,15 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Contact, RootStackParamList, Group } from '../types';
 import { getContactsByLabel } from '../services/contacts';
-import { saveGroup, generateId } from '../services/storage';
+import { getGroup, saveGroup, generateId } from '../services/storage';
 import { ContactItem } from '../components/ContactItem';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Contacts'>;
+type RouteProps = RouteProp<RootStackParamList, 'Contacts'>;
 
 interface Section {
   title: string;
@@ -28,6 +29,7 @@ interface Section {
 
 export function ContactsScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<RouteProps>();
   const [allContacts, setAllContacts] = useState<Contact[]>([]);
   const [labelMap, setLabelMap] = useState<Map<string, Contact[]>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -36,23 +38,40 @@ export function ContactsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showNameModal, setShowNameModal] = useState(false);
   const [groupName, setGroupName] = useState('');
+  const [existingGroup, setExistingGroup] = useState<Group | null>(null);
+
+  const isEditMode = Boolean(route.params?.editGroupId);
 
   useEffect(() => {
     loadContacts();
-  }, []);
+  }, [route.params?.editGroupId]);
 
   const loadContacts = async () => {
     try {
       setLoading(true);
       setError(null);
-      const map = await getContactsByLabel();
+      const [map, groupToEdit] = await Promise.all([
+        getContactsByLabel(),
+        route.params?.editGroupId ? getGroup(route.params.editGroupId) : Promise.resolve(null),
+      ]);
       setLabelMap(map);
+      setExistingGroup(groupToEdit);
 
       // Get all unique contacts
       const all = map.get('All Contacts') || [];
       // Sort alphabetically by name
       all.sort((a, b) => a.name.localeCompare(b.name));
       setAllContacts(all);
+
+      if (groupToEdit) {
+        setGroupName(groupToEdit.name);
+        setSelectedContacts(new Set(groupToEdit.contacts.map(contact => contact.id)));
+        navigation.setOptions({ title: `Edit ${groupToEdit.name}` });
+      } else {
+        setGroupName('');
+        setSelectedContacts(new Set());
+        navigation.setOptions({ title: 'Select Contacts' });
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to load contacts');
     } finally {
@@ -134,7 +153,9 @@ export function ContactsScreen() {
       Alert.alert('No Contacts Selected', 'Please select at least one contact.');
       return;
     }
-    setGroupName('');
+    if (!isEditMode) {
+      setGroupName('');
+    }
     setShowNameModal(true);
   };
 
@@ -147,14 +168,19 @@ export function ContactsScreen() {
     const contacts = allContacts.filter(c => selectedContacts.has(c.id));
 
     const group: Group = {
-      id: generateId(),
+      id: existingGroup?.id || generateId(),
       name: groupName.trim(),
       contacts: contacts,
-      createdAt: Date.now(),
+      createdAt: existingGroup?.createdAt || Date.now(),
     };
 
     await saveGroup(group);
     setShowNameModal(false);
+    if (isEditMode) {
+      navigation.navigate('Group', { groupId: group.id });
+      return;
+    }
+
     navigation.goBack();
   };
 
@@ -246,7 +272,9 @@ export function ContactsScreen() {
       {selectedContacts.size > 0 && (
         <TouchableOpacity style={styles.createButton} onPress={openCreateModal}>
           <Text style={styles.createButtonText}>
-            Create Group ({selectedContacts.size} contacts)
+            {isEditMode
+              ? `Update Group (${selectedContacts.size} contacts)`
+              : `Create Group (${selectedContacts.size} contacts)`}
           </Text>
         </TouchableOpacity>
       )}
@@ -263,9 +291,13 @@ export function ContactsScreen() {
           style={styles.modalOverlay}
         >
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Create Group</Text>
+            <Text style={styles.modalTitle}>
+              {isEditMode ? 'Update Group' : 'Create Group'}
+            </Text>
             <Text style={styles.modalSubtitle}>
-              Enter a name for this group ({selectedContacts.size} contacts)
+              {isEditMode
+                ? `Keep the current name or change it (${selectedContacts.size} contacts)`
+                : `Enter a name for this group (${selectedContacts.size} contacts)`}
             </Text>
             <TextInput
               style={styles.modalInput}
@@ -290,7 +322,9 @@ export function ContactsScreen() {
                 onPress={createGroup}
                 disabled={!groupName.trim()}
               >
-                <Text style={styles.modalCreateText}>Create</Text>
+                <Text style={styles.modalCreateText}>
+                  {isEditMode ? 'Save Changes' : 'Create'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

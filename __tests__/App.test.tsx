@@ -74,13 +74,6 @@ jest.mock('../src/components/ContactItem', () => ({
   },
 }));
 
-jest.mock('../src/components/DelaySelector', () => ({
-  DelaySelector: () => {
-    const { Text } = require('react-native');
-    return <Text>DelaySelector</Text>;
-  },
-}));
-
 jest.mock('../src/components/QueueBanner', () => ({
   QueueBanner: () => null,
 }));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,49 +8,42 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
-  Platform,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Group,
   RootStackParamList,
-  SendingProgress,
-  SendMode,
   TwilioWorkspaceConfig,
 } from '../types';
 import { getGroup } from '../services/storage';
-import { sendBulkSms, requestSmsPermission } from '../services/sms';
-import {
-  getAppSettings,
-  getPreferredTwilioWorkspace,
-  updateDefaultSendMode,
-} from '../services/settings';
+import { requestSmsPermission } from '../services/sms';
+import { getAppSettings, getPreferredTwilioWorkspace } from '../services/settings';
 import { sendBulkTwilioMessages } from '../services/twilio';
-import { DelaySelector } from '../components/DelaySelector';
+import { startQueue, isQueueActive } from '../services/queue';
+import { useQueue } from '../context/QueueContext';
 
+type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Compose'>;
 type RouteProps = RouteProp<RootStackParamList, 'Compose'>;
 
 export function ComposeScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
+  const { state: queueState } = useQueue();
+
   const [group, setGroup] = useState<Group | null>(null);
   const [message, setMessage] = useState('');
-  const [delay, setDelay] = useState(10000); // Default 10 seconds
-  const [progress, setProgress] = useState<SendingProgress | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sendMode, setSendMode] = useState<SendMode>(Platform.OS === 'ios' ? 'twilio' : 'phone');
-  const [deviceId, setDeviceId] = useState('');
+  const [sending, setSending] = useState(false);
+  const [twilioEnabled, setTwilioEnabled] = useState(false);
   const [workspace, setWorkspace] = useState<TwilioWorkspaceConfig | null>(null);
-  const cancelTokenRef = useRef({ cancelled: false });
+  const [deviceId, setDeviceId] = useState('');
 
   useEffect(() => {
-    loadGroup();
-    return () => {
-      cancelTokenRef.current.cancelled = true;
-    };
+    loadData();
   }, []);
 
-  const loadGroup = async () => {
+  const loadData = async () => {
     try {
       const [data, settings, preferredWorkspace] = await Promise.all([
         getGroup(route.params.groupId),
@@ -58,9 +51,9 @@ export function ComposeScreen() {
         getPreferredTwilioWorkspace(),
       ]);
       setGroup(data);
-      setDeviceId(settings.deviceId);
+      setTwilioEnabled(settings.twilioEnabled ?? false);
       setWorkspace(preferredWorkspace);
-      setSendMode(Platform.OS === 'ios' ? 'twilio' : settings.defaultSendMode);
+      setDeviceId(settings.deviceId);
       if (data) {
         navigation.setOptions({ title: `Message ${data.name}` });
       }
@@ -71,75 +64,62 @@ export function ComposeScreen() {
     }
   };
 
-  const handlePhonePermissionCheck = async () => {
+  const handlePhoneSend = async () => {
     if (!group) return;
 
-    if (!message.trim()) {
-      Alert.alert('Empty Message', 'Please enter a message to send.');
-      return false;
+    // Check if queue is already active
+    const active = await isQueueActive();
+    if (active || queueState?.isActive) {
+      Alert.alert(
+        'Queue Active',
+        'A message queue is already running. Please wait for it to complete or cancel it first.'
+      );
+      return;
     }
 
+    // Check for empty group
+    if (group.contacts.length === 0) {
+      Alert.alert('No Contacts', 'This group has no contacts. Add contacts before sending.');
+      return;
+    }
+
+    // Request permission
     const hasPermission = await requestSmsPermission();
     if (!hasPermission) {
       Alert.alert(
         'Permission Required',
         'SMS permission is required to send messages. Please grant permission in settings.'
       );
-      return false;
+      return;
     }
 
-    return true;
-  };
-
-  const handlePhoneSend = async () => {
-    if (!group) return;
-
+    // Confirm send
     Alert.alert(
       'Send Messages',
-      `Send "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}" to ${group.contacts.length} contacts with ${delay / 1000}s delay between each?`,
+      `Send "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}" to ${group.contacts.length} contacts?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Send',
           onPress: async () => {
-            cancelTokenRef.current = { cancelled: false };
-
+            setSending(true);
             try {
-              const result = await sendBulkSms(
-                group.contacts,
+              // Get batch config from settings
+              const settings = await getAppSettings();
+
+              // Start the background queue
+              await startQueue(
+                group.id,
+                group.name,
                 message,
-                delay,
-                setProgress,
-                cancelTokenRef.current
+                group.contacts
               );
 
-              setProgress(null);
-
-              // Build result message
-              let resultMessage = `Sent: ${result.sent}`;
-              if (result.failed > 0) {
-                const failedNames = result.results
-                  .filter(r => !r.success)
-                  .map(r => r.contact.name)
-                  .slice(0, 5)
-                  .join(', ');
-                const moreCount = result.failed > 5 ? ` (+${result.failed - 5} more)` : '';
-                resultMessage += `\nFailed: ${result.failed}\n\nFailed contacts: ${failedNames}${moreCount}`;
-              }
-
-              if (cancelTokenRef.current.cancelled) {
-                Alert.alert('Cancelled', `Sending was cancelled.\n\n${resultMessage}`);
-              } else {
-                Alert.alert(
-                  result.failed > 0 ? 'Completed with Errors' : 'Success',
-                  resultMessage
-                );
-              }
-
+              // Navigate back - banner will show progress
               navigation.goBack();
             } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to send messages');
-              setProgress(null);
+              Alert.alert('Error', err.message || 'Failed to start queue');
+              setSending(false);
             }
           },
         },
@@ -152,28 +132,26 @@ export function ComposeScreen() {
     if (!workspace) {
       Alert.alert(
         'Twilio Not Configured',
-        'Save a Twilio workspace in Delivery Settings before using the Twilio send path.'
+        'Configure a Twilio workspace in Settings before using Twilio.'
       );
+      return;
+    }
+
+    // Check for empty group
+    if (group.contacts.length === 0) {
+      Alert.alert('No Contacts', 'This group has no contacts. Add contacts before sending.');
       return;
     }
 
     Alert.alert(
       'Send With Twilio',
-      `Send "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}" to ${group.contacts.length} contacts using workspace "${workspace.workspaceName || workspace.workspaceCode}"?`,
+      `Send "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}" to ${group.contacts.length} contacts via Twilio?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Send',
           onPress: async () => {
-            cancelTokenRef.current = { cancelled: false };
-            setProgress({
-              total: group.contacts.length,
-              sent: 0,
-              currentContact: 'Submitting to Twilio backend',
-              isSending: true,
-              isCancelled: false,
-            });
-
+            setSending(true);
             try {
               const result = await sendBulkTwilioMessages(
                 {
@@ -186,38 +164,18 @@ export function ComposeScreen() {
                   workspace,
                   deviceId,
                 },
-                cancelTokenRef.current
+                { cancelled: false }
               );
 
-              setProgress({
-                total: group.contacts.length,
-                sent: result.sent,
-                currentContact: null,
-                isSending: false,
-                isCancelled: cancelTokenRef.current.cancelled,
-              });
-
-              const failedNames = result.results
-                .filter(item => item.status !== 'queued' && item.status !== 'sent')
-                .map(item => item.name)
-                .slice(0, 5)
-                .join(', ');
-
-              let resultMessage = `Queued/Sent: ${result.sent}`;
-              if (result.failed > 0) {
-                const moreCount = result.failed > 5 ? ` (+${result.failed - 5} more)` : '';
-                resultMessage += `\nFailed: ${result.failed}\n\nFailed contacts: ${failedNames}${moreCount}`;
-              }
-
-              setProgress(null);
               Alert.alert(
-                result.failed > 0 ? 'Twilio Completed with Errors' : 'Twilio Accepted',
-                `${resultMessage}\n\nCheck Message Activity for delivery updates and replies.`
+                result.failed > 0 ? 'Sent With Errors' : 'Sent Successfully',
+                `${result.sent} sent, ${result.failed} failed\n\nCheck Message Activity for delivery status.`,
+                [{ text: 'OK', onPress: () => navigation.goBack() }]
               );
-              navigation.goBack();
             } catch (err: any) {
-              setProgress(null);
-              Alert.alert('Twilio Send Failed', err.message || 'Failed to send with Twilio');
+              Alert.alert('Twilio Error', err.message || 'Failed to send via Twilio');
+            } finally {
+              setSending(false);
             }
           },
         },
@@ -233,20 +191,12 @@ export function ComposeScreen() {
       return;
     }
 
-    if (sendMode === 'phone') {
-      const hasPermission = await handlePhonePermissionCheck();
-      if (!hasPermission) {
-        return;
-      }
+    // Use Twilio if enabled and workspace configured
+    if (twilioEnabled && workspace) {
+      await handleTwilioSend();
+    } else {
       await handlePhoneSend();
-      return;
     }
-
-    await handleTwilioSend();
-  };
-
-  const handleCancel = () => {
-    cancelTokenRef.current.cancelled = true;
   };
 
   if (loading) {
@@ -265,37 +215,6 @@ export function ComposeScreen() {
     );
   }
 
-  if (progress?.isSending) {
-    return (
-      <View style={styles.progressContainer}>
-        <Text style={styles.progressTitle}>Sending Messages...</Text>
-
-        <View style={styles.progressBar}>
-          <View
-            style={[
-              styles.progressFill,
-              { width: `${(progress.sent / progress.total) * 100}%` },
-            ]}
-          />
-        </View>
-
-        <Text style={styles.progressText}>
-          {progress.sent} of {progress.total} sent
-        </Text>
-
-        {progress.currentContact && (
-          <Text style={styles.currentContact}>
-            Sending to: {progress.currentContact}
-          </Text>
-        )}
-
-        <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
-          <Text style={styles.cancelButtonText}>Cancel</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
   return (
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.infoBox}>
@@ -304,59 +223,14 @@ export function ComposeScreen() {
         </Text>
       </View>
 
-      <View style={styles.modeCard}>
-        <Text style={styles.label}>Send path:</Text>
-        <View style={styles.modeRow}>
-          {Platform.OS === 'android' ? (
-            <TouchableOpacity
-              style={[
-                styles.modeOption,
-                sendMode === 'phone' && styles.modeOptionSelected,
-              ]}
-              onPress={async () => {
-                setSendMode('phone');
-                await updateDefaultSendMode('phone');
-              }}
-            >
-              <Text
-                style={[
-                  styles.modeOptionText,
-                  sendMode === 'phone' && styles.modeOptionTextSelected,
-                ]}
-              >
-                Phone SMS
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          <TouchableOpacity
-            style={[
-              styles.modeOption,
-              sendMode === 'twilio' && styles.modeOptionSelected,
-            ]}
-            onPress={async () => {
-              setSendMode('twilio');
-              await updateDefaultSendMode('twilio');
-            }}
-          >
-            <Text
-              style={[
-                styles.modeOptionText,
-                sendMode === 'twilio' && styles.modeOptionTextSelected,
-              ]}
-            >
-              Twilio
-            </Text>
-          </TouchableOpacity>
+      {/* Only show Twilio option if enabled */}
+      {twilioEnabled && (
+        <View style={styles.twilioInfo}>
+          <Text style={styles.twilioLabel}>
+            {workspace ? `Twilio: ${workspace.workspaceName || workspace.workspaceCode}` : 'Twilio: Not configured'}
+          </Text>
         </View>
-        <Text style={styles.modeHelp}>
-          {sendMode === 'phone'
-            ? 'Messages are sent directly from this Android device using the existing local flow.'
-            : workspace
-              ? `Using workspace ${workspace.workspaceName || workspace.workspaceCode}`
-              : 'No Twilio workspace saved yet. Configure one in Delivery Settings.'}
-        </Text>
-      </View>
+      )}
 
       <View style={styles.inputContainer}>
         <Text style={styles.label}>Your message:</Text>
@@ -367,19 +241,33 @@ export function ComposeScreen() {
           onChangeText={setMessage}
           multiline
           textAlignVertical="top"
+          editable={!sending}
         />
         <Text style={styles.charCount}>{message.length} characters</Text>
       </View>
 
-      <DelaySelector selectedDelay={delay} onSelect={setDelay} />
-
       <TouchableOpacity
-        style={[styles.sendButton, !message.trim() && styles.sendButtonDisabled]}
+        style={[
+          styles.sendButton,
+          (!message.trim() || sending) && styles.sendButtonDisabled,
+        ]}
         onPress={handleSend}
-        disabled={!message.trim()}
+        disabled={!message.trim() || sending}
       >
-        <Text style={styles.sendButtonText}>Send Messages</Text>
+        {sending ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.sendButtonText}>
+            {twilioEnabled && workspace ? 'Send via Twilio' : 'Send Messages'}
+          </Text>
+        )}
       </TouchableOpacity>
+
+      <Text style={styles.hint}>
+        {twilioEnabled && workspace
+          ? 'Messages will be sent through your Twilio account.'
+          : 'Messages will be sent in the background. You can close this screen.'}
+      </Text>
     </ScrollView>
   );
 }
@@ -409,13 +297,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1565c0',
   },
-  modeCard: {
-    backgroundColor: '#fff6ef',
-    borderRadius: 12,
-    padding: 16,
+  twilioInfo: {
+    backgroundColor: '#fff3e0',
+    padding: 12,
+    borderRadius: 8,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#f3d0b8',
+  },
+  twilioLabel: {
+    fontSize: 14,
+    color: '#e65100',
+    fontWeight: '500',
   },
   inputContainer: {
     backgroundColor: '#fff',
@@ -428,34 +319,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#333',
     marginBottom: 12,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    marginBottom: 12,
-  },
-  modeOption: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#f1c29f',
-    borderRadius: 24,
-    marginRight: 10,
-  },
-  modeOptionSelected: {
-    backgroundColor: '#9a3412',
-    borderColor: '#9a3412',
-  },
-  modeOptionText: {
-    color: '#7c2d12',
-    fontWeight: '600',
-  },
-  modeOptionTextSelected: {
-    color: '#fff',
-  },
-  modeHelp: {
-    color: '#7c2d12',
-    lineHeight: 20,
   },
   input: {
     borderWidth: 1,
@@ -477,8 +340,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 32,
+    marginBottom: 12,
   },
   sendButtonDisabled: {
     backgroundColor: '#ccc',
@@ -488,51 +350,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
   },
-  progressContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-    backgroundColor: '#f5f5f5',
-  },
-  progressTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#333',
+  hint: {
+    fontSize: 13,
+    color: '#888',
+    textAlign: 'center',
     marginBottom: 32,
-  },
-  progressBar: {
-    width: '100%',
-    height: 8,
-    backgroundColor: '#e0e0e0',
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#4CAF50',
-  },
-  progressText: {
-    fontSize: 18,
-    color: '#333',
-    marginBottom: 8,
-  },
-  currentContact: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 32,
-  },
-  cancelButton: {
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#d32f2f',
-  },
-  cancelButtonText: {
-    color: '#d32f2f',
-    fontSize: 16,
-    fontWeight: '500',
   },
 });

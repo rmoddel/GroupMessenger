@@ -27,6 +27,26 @@ jest.mock('@react-navigation/native-stack', () => ({
   }),
 }));
 
+jest.mock('react-native-share', () => ({
+  default: {
+    open: jest.fn().mockResolvedValue({}),
+  },
+}));
+
+jest.mock('react-native-document-picker', () => ({
+  pick: jest.fn(),
+  types: { plainText: 'text/plain', csv: 'text/csv' },
+}));
+
+jest.mock('react-native-fs', () => ({
+  CachesDirectoryPath: '/cache',
+  DocumentDirectoryPath: '/docs',
+  writeFile: jest.fn().mockResolvedValue(undefined),
+  readFile: jest.fn().mockResolvedValue(''),
+}));
+
+jest.mock('@react-native-community/slider', () => 'Slider');
+
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
 }));

@@ -1,6 +1,5 @@
-import { Platform } from 'react-native';
+import { Platform, Alert } from 'react-native';
 import Share from 'react-native-share';
-import { pick, types } from 'react-native-document-picker';
 import RNFS from 'react-native-fs';
 import { Contact, Group } from '../types';
 import { getGroups, saveGroup, generateId } from './storage';
@@ -147,26 +146,16 @@ export async function exportContactsCsv(): Promise<string> {
 
 /**
  * Opens document picker and returns selected CSV content
+ * Note: Import functionality is currently a placeholder
+ * due to library compatibility issues with React Native 0.83+
  */
 export async function pickAndReadCsvFile(): Promise<string | null> {
-  try {
-    const result = await pick({
-      type: [types.plainText, types.csv],
-    });
-
-    if (!result || result.length === 0) {
-      return null;
-    }
-
-    const file = result[0];
-    const content = await RNFS.readFile(file.uri, 'utf8');
-    return content;
-  } catch (err: any) {
-    if (err?.code === 'DOCUMENT_PICKER_CANCELED') {
-      return null;
-    }
-    throw err;
-  }
+  // Show a message that import is not yet available
+  Alert.alert(
+    'Coming Soon',
+    'Import functionality will be available in a future update. For now, you can manually add contacts through the app.'
+  );
+  return null;
 }
 
 /**

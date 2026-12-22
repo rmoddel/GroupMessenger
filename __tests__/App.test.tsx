@@ -33,11 +33,6 @@ jest.mock('react-native-share', () => ({
   },
 }));
 
-jest.mock('react-native-document-picker', () => ({
-  pick: jest.fn(),
-  types: { plainText: 'text/plain', csv: 'text/csv' },
-}));
-
 jest.mock('react-native-fs', () => ({
   CachesDirectoryPath: '/cache',
   DocumentDirectoryPath: '/docs',

@@ -81,7 +81,7 @@ async function getContactGroupLabels(): Promise<Map<string, string[]>> {
 }
 
 /**
- * Extracts additional labels from contact fields (company, department, starred)
+ * Extracts additional labels from contact fields (company, department, starred, notes)
  */
 function extractContactLabels(contact: Contacts.Contact): string[] {
   const labels: string[] = [];
@@ -99,6 +99,29 @@ function extractContactLabels(contact: Contacts.Contact): string[] {
   // Get department as label if present
   if (contact.department) {
     labels.push(contact.department);
+  }
+
+  // Get job title as label if present
+  if (contact.jobTitle) {
+    labels.push(contact.jobTitle);
+  }
+
+  // Extract labels from notes field (look for @tags or #tags)
+  if (contact.note) {
+    // Find @label or #label patterns
+    const tagMatches = contact.note.match(/[@#][\w]+/g);
+    if (tagMatches) {
+      tagMatches.forEach(tag => {
+        if (!labels.includes(tag)) {
+          labels.push(tag);
+        }
+      });
+    }
+    // Also add the full note as searchable (truncated)
+    const noteLabel = contact.note.substring(0, 50).trim();
+    if (noteLabel && !labels.includes(noteLabel)) {
+      labels.push(noteLabel);
+    }
   }
 
   return labels;

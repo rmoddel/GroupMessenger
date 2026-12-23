@@ -25,26 +25,70 @@ export async function getAllContacts(): Promise<Contact[]> {
 
   const contacts = await Contacts.getAll();
 
+  // Get contact groups (labels) from the system
+  const groupLabelsMap = await getContactGroupLabels();
+
   return contacts
     .filter(c => c.phoneNumbers && c.phoneNumbers.length > 0)
     .map(c => ({
       id: c.recordID,
       name: `${c.givenName || ''} ${c.familyName || ''}`.trim() || 'Unknown',
       phoneNumber: c.phoneNumbers[0]?.number || '',
-      labels: extractLabels(c),
+      labels: [
+        ...(groupLabelsMap.get(c.recordID) || []),
+        ...extractContactLabels(c),
+      ],
     }));
 }
 
-function extractLabels(contact: Contacts.Contact): string[] {
+/**
+ * Gets the contact groups (labels) from Google Contacts
+ * and maps them to contact IDs
+ */
+async function getContactGroupLabels(): Promise<Map<string, string[]>> {
+  const contactLabels = new Map<string, string[]>();
+
+  try {
+    const groups = await Contacts.getGroups();
+
+    // For each group, get the contacts in it
+    for (const group of groups) {
+      // Skip system groups like "My Contacts" or empty names
+      if (!group.name || group.name === 'My Contacts' || group.name === 'Starred in Android') {
+        continue;
+      }
+
+      try {
+        const contactsInGroup = await Contacts.contactsInGroup(group.identifier);
+
+        for (const contact of contactsInGroup) {
+          const existing = contactLabels.get(contact.recordID) || [];
+          if (!existing.includes(group.name)) {
+            existing.push(group.name);
+          }
+          contactLabels.set(contact.recordID, existing);
+        }
+      } catch (err) {
+        // Skip groups that fail to load
+        console.warn(`Failed to load contacts in group ${group.name}:`, err);
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to load contact groups:', err);
+  }
+
+  return contactLabels;
+}
+
+/**
+ * Extracts additional labels from contact fields (company, department, starred)
+ */
+function extractContactLabels(contact: Contacts.Contact): string[] {
   const labels: string[] = [];
 
-  // Get labels from phone number types
-  if (contact.phoneNumbers) {
-    contact.phoneNumbers.forEach(phone => {
-      if (phone.label && !labels.includes(phone.label)) {
-        labels.push(phone.label);
-      }
-    });
+  // Add starred contacts
+  if (contact.isStarred) {
+    labels.push('Starred');
   }
 
   // Get company as a label if present

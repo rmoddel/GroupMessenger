@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,27 @@ export function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
   const [groups, setGroups] = useState<Group[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={styles.headerButtons}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.navigate('Activity')}
+          >
+            <Text style={styles.headerButtonIcon}>📊</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.navigate('Settings')}
+          >
+            <Text style={styles.headerButtonIcon}>⚙️</Text>
+          </TouchableOpacity>
+        </View>
+      ),
+    });
+  }, [navigation]);
 
   const loadGroups = useCallback(async () => {
     const data = await getGroups();
@@ -58,26 +79,6 @@ export function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topPanel}>
-        <View style={styles.topCopy}>
-          <Text style={styles.topEyebrow}>Group delivery</Text>
-          <Text style={styles.topTitle}>Send from your phone or through Twilio.</Text>
-        </View>
-        <View style={styles.topActions}>
-          <TouchableOpacity
-            style={styles.topButton}
-            onPress={() => navigation.navigate('Settings')}
-          >
-            <Text style={styles.topButtonText}>Settings</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.topButtonMuted}
-            onPress={() => navigation.navigate('Activity')}
-          >
-            <Text style={styles.topButtonMutedText}>Activity</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
       <FlatList
         data={groups}
         keyExtractor={item => item.id}
@@ -88,15 +89,19 @@ export function HomeScreen() {
             onLongPress={() => handleDeleteGroup(item)}
           />
         )}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          groups.length === 0 && styles.listEmpty,
+        ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
           <View style={styles.empty}>
+            <Text style={styles.emptyIcon}>💬</Text>
             <Text style={styles.emptyTitle}>No Groups Yet</Text>
             <Text style={styles.emptyText}>
-              Tap the button below to browse your contacts and create a messaging group.
+              Tap + to select contacts and create your first messaging group.
             </Text>
           </View>
         }
@@ -114,62 +119,25 @@ export function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  topPanel: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  topCopy: {
-    backgroundColor: '#17325c',
-    borderRadius: 22,
-    padding: 18,
-  },
-  topEyebrow: {
-    color: '#e8c08f',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    marginBottom: 8,
-  },
-  topTitle: {
-    color: '#fff',
-    fontSize: 24,
-    lineHeight: 31,
-    fontWeight: '700',
-  },
-  topActions: {
-    flexDirection: 'row',
-    marginTop: 12,
-  },
-  topButton: {
-    backgroundColor: '#d56f3e',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginRight: 10,
-  },
-  topButtonText: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  topButtonMuted: {
     backgroundColor: '#fff',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: '#dce2ec',
   },
-  topButtonMutedText: {
-    color: '#17325c',
-    fontWeight: '700',
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerButton: {
+    padding: 8,
+    marginLeft: 4,
+  },
+  headerButtonIcon: {
+    fontSize: 22,
   },
   list: {
-    paddingVertical: 10,
+    paddingVertical: 4,
     flexGrow: 1,
+  },
+  listEmpty: {
+    justifyContent: 'center',
   },
   empty: {
     flex: 1,
@@ -177,26 +145,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 40,
   },
+  emptyIcon: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
   emptyTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '600',
     color: '#333',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   emptyText: {
     fontSize: 16,
-    color: '#666',
+    color: '#888',
     textAlign: 'center',
     lineHeight: 24,
+    maxWidth: 280,
   },
   fab: {
     position: 'absolute',
-    right: 20,
-    bottom: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#2196F3',
+    right: 24,
+    bottom: 32,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#009688',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
@@ -206,8 +179,8 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   fabText: {
-    fontSize: 32,
+    fontSize: 28,
     color: '#fff',
-    marginTop: -2,
+    fontWeight: '300',
   },
 });

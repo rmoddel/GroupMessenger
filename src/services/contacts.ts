@@ -1,6 +1,8 @@
 import Contacts from 'react-native-contacts';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid, Platform, NativeModules } from 'react-native';
 import { Contact } from '../types';
+
+const { ContactGroups } = NativeModules;
 
 export async function requestContactsPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
@@ -25,7 +27,7 @@ export async function getAllContacts(): Promise<Contact[]> {
 
   const contacts = await Contacts.getAll();
 
-  // Get contact groups (labels) from the system
+  // Get contact groups (labels) from Android native module
   const groupLabelsMap = await getContactGroupLabels();
 
   return contacts
@@ -42,35 +44,46 @@ export async function getAllContacts(): Promise<Contact[]> {
 }
 
 /**
- * Gets the contact groups (labels) from Google Contacts
- * and maps them to contact IDs
+ * Gets the contact groups (labels) from Android ContactsContract
+ * Uses native module for Android, falls back to react-native-contacts for iOS
  */
 async function getContactGroupLabels(): Promise<Map<string, string[]>> {
   const contactLabels = new Map<string, string[]>();
 
   try {
-    const groups = await Contacts.getGroups();
+    if (Platform.OS === 'android' && ContactGroups) {
+      // Use native Android module to get contact groups
+      const groupsData = await ContactGroups.getContactGroups();
 
-    // For each group, get the contacts in it
-    for (const group of groups) {
-      // Skip system groups like "My Contacts" or empty names
-      if (!group.name || group.name === 'My Contacts' || group.name === 'Starred in Android') {
-        continue;
-      }
-
-      try {
-        const contactsInGroup = await Contacts.contactsInGroup(group.identifier);
-
-        for (const contact of contactsInGroup) {
-          const existing = contactLabels.get(contact.recordID) || [];
-          if (!existing.includes(group.name)) {
-            existing.push(group.name);
-          }
-          contactLabels.set(contact.recordID, existing);
+      // groupsData is an object with contactId as key and array of labels as value
+      Object.keys(groupsData).forEach(contactId => {
+        const labels = groupsData[contactId] as string[];
+        if (labels && labels.length > 0) {
+          contactLabels.set(contactId, labels);
         }
-      } catch (err) {
-        // Skip groups that fail to load
-        console.warn(`Failed to load contacts in group ${group.name}:`, err);
+      });
+    } else {
+      // iOS: use react-native-contacts getGroups
+      const groups = await Contacts.getGroups();
+
+      for (const group of groups) {
+        if (!group.name || group.name === 'My Contacts' || group.name === 'Starred in Android') {
+          continue;
+        }
+
+        try {
+          const contactsInGroup = await Contacts.contactsInGroup(group.identifier);
+
+          for (const contact of contactsInGroup) {
+            const existing = contactLabels.get(contact.recordID) || [];
+            if (!existing.includes(group.name)) {
+              existing.push(group.name);
+            }
+            contactLabels.set(contact.recordID, existing);
+          }
+        } catch (err) {
+          console.warn(`Failed to load contacts in group ${group.name}:`, err);
+        }
       }
     }
   } catch (err) {

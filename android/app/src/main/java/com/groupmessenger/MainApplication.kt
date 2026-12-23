@@ -8,6 +8,7 @@ import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.groupmessenger.sms.SmsPackage
 import com.groupmessenger.queue.QueuePackage
+import com.groupmessenger.contacts.ContactGroupsPackage
 
 class MainApplication : Application(), ReactApplication {
 
@@ -19,6 +20,7 @@ class MainApplication : Application(), ReactApplication {
           // Packages that cannot be autolinked yet can be added manually here, for example:
           add(SmsPackage())
           add(QueuePackage())
+          add(ContactGroupsPackage())
         },
     )
   }

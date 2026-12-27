@@ -1,3 +1,4 @@
+import { BatchConfig, nextWait } from './timing';
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { Contact, SendingProgress } from '../types';
 
@@ -75,7 +76,7 @@ interface SendResult {
 export async function sendBulkSms(
   contacts: Contact[],
   message: string,
-  delayMs: number,
+  timing: BatchConfig,
   onProgress: (progress: SendingProgress) => void,
   cancelToken: CancelToken,
   checkpoint?: (
@@ -147,7 +148,7 @@ export async function sendBulkSms(
 
     // Wait for delay before next message (unless this is the last one or cancelled)
     if (i < contacts.length - 1 && !cancelToken.cancelled) {
-      await wait(delayMs, cancelToken);
+      await wait(nextWait(timing, i + 1), cancelToken);
     }
   }
 

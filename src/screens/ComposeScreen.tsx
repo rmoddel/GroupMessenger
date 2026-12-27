@@ -1,3 +1,4 @@
+import { defaults, loadTiming, summary, preview } from '../services/timing';
 import { Icon } from '../components/Controls';
 import { Recipients } from '../components/Recipients';
 import {
@@ -20,12 +21,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import {
-  Group,
-  RootStackParamList,
-  SendingProgress,
-  DELAY_OPTIONS,
-} from '../types';
+import { Group, RootStackParamList, SendingProgress } from '../types';
 import { getGroup } from '../services/storage';
 import {
   CancelToken,
@@ -50,7 +46,7 @@ export function ComposeScreen() {
 
   const [message, setMessage] = useState('');
   const disabled = busy || !message.trim() || !recipients.length;
-  const [delay, setDelay] = useState(DELAY_OPTIONS[1].value); // Default 10 seconds
+  const [timing, setTiming] = useState(defaults);
   const [progress, setProgress] = useState<SendingProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const cancelTokenRef = useRef<CancelToken>({ cancelled: false });
@@ -68,6 +64,7 @@ export function ComposeScreen() {
       const data = await getGroup(route.params.groupId);
       if (data) {
         const previous = await readReceipt(data.id);
+        setTiming(await loadTiming());
         setReceipt(previous);
         change(remaining(data.contacts, previous));
       }
@@ -105,9 +102,9 @@ export function ComposeScreen() {
       } (${recipients
         .slice(0, 3)
         .map(c => c.name)
-        .join(', ')}${recipients.length > 3 ? '…' : ''}) with ${
-        delay / 1000
-      }s delay between each?${
+        .join(', ')}${recipients.length > 3 ? '…' : ''})?\n\n${summary(
+        timing,
+      )}\nTotal wait · ${preview(timing, recipients.length)}${
         recipients.some(
           c => receipt?.[c.id] === 'Sent' || receipt?.[c.id] === 'Unconfirmed',
         )
@@ -131,7 +128,7 @@ export function ComposeScreen() {
               const result = await sendBulkSms(
                 recipients,
                 message,
-                delay,
+                timing,
                 setProgress,
                 cancelTokenRef.current,
                 async (contact, status) => {
@@ -272,7 +269,11 @@ export function ComposeScreen() {
           <Text style={styles.charCount}>{message.length} characters</Text>
         </View>
 
-        <DelaySelector selectedDelay={delay} onSelect={setDelay} />
+        <DelaySelector
+          config={timing}
+          count={recipients.length}
+          onSelect={setTiming}
+        />
       </ScrollView>
       <TouchableOpacity
         accessibilityRole="button"

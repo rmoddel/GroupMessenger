@@ -33,19 +33,17 @@ export function ContactItem({
       )}
       <View style={styles.content}>
         <Text style={styles.name}>{contact.name}</Text>
-        <Text style={styles.phone}>
-          {contact.phoneNumber}
-          {status ? ' · ' + status : ''}
-        </Text>
-        {contact.labels.length > 0 && (
-          <View style={styles.labels}>
-            {contact.labels.slice(0, 3).map((label, i) => (
-              <View key={i} style={styles.labelBadge}>
-                <Text style={styles.labelText}>{label}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+        <View style={styles.details}>
+          <Text style={styles.phone}>
+            {contact.phoneNumber}
+            {status ? ' · ' + status : ''}
+          </Text>
+          {!!contact.labels.length && (
+            <Text numberOfLines={1} style={styles.tag}>
+              {contact.labels.join(' · ')}
+            </Text>
+          )}
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -54,8 +52,9 @@ export function ContactItem({
 const styles = StyleSheet.create({
   item: {
     backgroundColor: '#fff',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    minHeight: 48,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
     flexDirection: 'row',
@@ -65,8 +64,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#DCF5EE',
   },
   checkbox: {
-    width: 24,
-    height: 24,
+    width: 20,
+    height: 20,
     borderRadius: 12,
     borderWidth: 2,
     borderColor: '#586D79',
@@ -82,30 +81,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   name: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '500',
     color: '#152E38',
   },
   phone: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#506371',
-    marginTop: 2,
+    flexShrink: 1,
   },
-  labels: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: 6,
-  },
-  labelBadge: {
-    backgroundColor: '#e0e0e0',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginRight: 6,
-    marginBottom: 4,
-  },
-  labelText: {
-    fontSize: 12,
-    color: '#555',
-  },
+  details: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tag: { flexShrink: 1, color: '#536674', fontSize: 12 },
 });

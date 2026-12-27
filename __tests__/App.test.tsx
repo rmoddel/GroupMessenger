@@ -1,3 +1,4 @@
+import { loadTiming, preview, defaults } from '../src/services/timing';
 import React from 'react';
 import {
   ScrollView,
@@ -106,7 +107,7 @@ test('launch, choose two of three, then review only the failed recipient', async
   );
   await press('Done');
   await type('Write a message…', 'Example');
-  await press('Delay between texts');
+  await press('Sending schedule');
   const review = tree.root
     .findAllByType(TouchableOpacity)
     .find(
@@ -118,11 +119,26 @@ test('launch, choose two of three, then review only the failed recipient', async
   for (let ancestor = review.parent; ancestor; ancestor = ancestor.parent) {
     expect(ancestor.type).not.toBe(ScrollView);
   }
-  await press('30 sec');
+  const adjust = async (name: string) =>
+    act(async () => {
+      tree.root
+        .findAllByType(TouchableOpacity)
+        .find(t => t.props.accessibilityLabel === name)!
+        .props.onPress();
+    });
+  await adjust('Increase Delay between texts');
+  await adjust('Decrease Texts per batch');
+  await adjust('Increase Pause between batches');
+  await press('Save timing');
+  expect(await loadTiming()).toEqual({
+    batchSize: 4,
+    messageDelay: 3000,
+    batchPause: 4000,
+  });
   await press('Review');
   expect(alert).toHaveBeenCalledWith(
     'Send Messages',
-    expect.stringContaining('30s delay'),
+    expect.stringContaining('4 texts · 3s apart · 4s batch pause'),
     expect.any(Array),
   );
   expect(send).not.toHaveBeenCalled();
@@ -130,7 +146,9 @@ test('launch, choose two of three, then review only the failed recipient', async
   jest.useFakeTimers();
   await act(async () => {
     const completion = confirm();
-    await jest.advanceTimersByTimeAsync(31000);
+    await jest.advanceTimersByTimeAsync(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
     await completion;
   });
   jest.useRealTimers();
@@ -166,4 +184,46 @@ test('reopening excludes sent and uncertain recipients and clears a completed re
   ]);
   await saveReceipt('test', { b: 'Sent', d: 'Sent' });
   expect(await readReceipt('test')).toBeNull();
+});
+
+test('five texts at two-second intervals, three seconds between batches and no trailing wait', async () => {
+  expect(preview(defaults, 55)).toBe('1m 58s');
+  expect(preview(defaults, 1)).toBe('0s');
+  expect(
+    preview({ batchSize: 1, messageDelay: 10000, batchPause: 30000 }, 3),
+  ).toBe('1m 0s');
+  jest.useFakeTimers();
+  try {
+    const times: number[] = [];
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    jest
+      .spyOn(PermissionsAndroid, 'request')
+      .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+    NativeModules.SmsModule ??= {};
+    NativeModules.SmsModule.sendSms = jest.fn(async () => {
+      times.push(Date.now());
+    });
+    const { sendBulkSms } = require('../src/services/sms');
+    const contacts = Array.from({ length: 7 }, (_, id) => ({
+      id: String(id),
+      name: 'Fake',
+      phoneNumber: '000',
+      labels: [],
+    }));
+    const start = Date.now();
+    const result = sendBulkSms(contacts, 'Example', defaults, jest.fn(), {
+      cancelled: false,
+    });
+    await jest.runAllTimersAsync();
+    expect((await result).sent).toBe(7);
+    expect(times.map(t => t - start)).toEqual([
+      0, 2000, 4000, 6000, 8000, 11000, 13000,
+    ]);
+    expect(Date.now() - start).toBe(13000);
+  } finally {
+    jest.useRealTimers();
+  }
 });

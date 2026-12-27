@@ -1,5 +1,12 @@
 import React from 'react';
-import { AppRegistry, TouchableOpacity, TextInput, Alert } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  AppRegistry,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+} from 'react-native';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { readReceipt, remaining, saveReceipt } from '../src/services/recovery';
@@ -85,6 +92,17 @@ test('launch, choose two of three, then review only the failed recipient', async
   await press('Done');
   await type('Write a message…', 'Example');
   await press('Delay between texts');
+  const review = tree.root
+    .findAllByType(TouchableOpacity)
+    .find(
+      t => t.findAll(n => n.props.children === 'Review & send').length > 0,
+    )!;
+  expect(
+    StyleSheet.flatten(review.props.style).marginBottom,
+  ).toBeGreaterThanOrEqual(16);
+  for (let ancestor = review.parent; ancestor; ancestor = ancestor.parent) {
+    expect(ancestor.type).not.toBe(ScrollView);
+  }
   await press('30 sec');
   await press('Review');
   expect(alert).toHaveBeenCalledWith(

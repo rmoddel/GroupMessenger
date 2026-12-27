@@ -198,36 +198,41 @@ export function ComposeScreen() {
 
   if (progress?.isSending) {
     return (
-      <View style={styles.progressContainer}>
-        <Text style={styles.progressTitle}>Sending Messages...</Text>
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={styles.container}
+      >
+        <ScrollView contentContainerStyle={styles.progressContainer}>
+          <Text style={styles.progressTitle}>Sending Messages...</Text>
 
-        <View style={styles.progressBar}>
-          <View
-            style={[
-              styles.progressFill,
-              { width: `${(progress.sent / progress.total) * 100}%` },
-            ]}
-          />
-        </View>
+          <View style={styles.progressBar}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${(progress.sent / progress.total) * 100}%` },
+              ]}
+            />
+          </View>
 
-        <Text style={styles.progressText}>
-          {progress.sent} of {progress.total} sent
-        </Text>
-
-        {progress.currentContact && (
-          <Text style={styles.currentContact}>
-            Sending to: {progress.currentContact}
+          <Text style={styles.progressText}>
+            {progress.sent} of {progress.total} sent
           </Text>
-        )}
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={styles.cancelButton}
-          onPress={handleCancel}
-        >
-          <Text style={styles.cancelButtonText}>Cancel</Text>
-        </TouchableOpacity>
-      </View>
+          {progress.currentContact && (
+            <Text style={styles.currentContact}>
+              Sending to: {progress.currentContact}
+            </Text>
+          )}
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.cancelButton}
+            onPress={handleCancel}
+          >
+            <Text style={styles.cancelButtonText}>Cancel</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -259,27 +264,23 @@ export function ComposeScreen() {
         </View>
 
         <DelaySelector selectedDelay={delay} onSelect={setDelay} />
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={[styles.sendButton, disabled && styles.sendButtonDisabled]}
-          onPress={handleSend}
-          disabled={disabled}
-        >
-          <Text style={styles.sendButtonText}>
-            {receipt ? 'Review & retry' : 'Review & send'}
-          </Text>
-        </TouchableOpacity>
       </ScrollView>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.sendButton, disabled && styles.sendButtonDisabled]}
+        onPress={handleSend}
+        disabled={disabled}
+      >
+        <Text style={styles.sendButtonText}>
+          {receipt ? 'Review & retry' : 'Review & send'}
+        </Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2F6F7',
-  },
+  container: { paddingBottom: 20, flex: 1, backgroundColor: '#F2F6F7' },
   body: { padding: 16 },
   centered: {
     flex: 1,
@@ -323,8 +324,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 12,
-    marginBottom: 32,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    marginTop: 4,
   },
   sendButtonDisabled: {
     backgroundColor: '#657783',
@@ -335,7 +337,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   progressContainer: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,

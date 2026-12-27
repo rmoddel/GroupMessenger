@@ -122,7 +122,12 @@ const s = StyleSheet.create({
     borderRadius: 16,
     marginBottom: 12,
   },
-  page: { flex: 1, backgroundColor: 'white', paddingHorizontal: 16 },
+  page: {
+    flex: 1,
+    paddingBottom: 20,
+    backgroundColor: 'white',
+    paddingHorizontal: 16,
+  },
   grow: { flex: 1, marginRight: 8 },
   row: {
     flexDirection: 'row',

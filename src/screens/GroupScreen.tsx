@@ -130,10 +130,7 @@ export function GroupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2F6F7',
-  },
+  container: { paddingBottom: 20, flex: 1, backgroundColor: '#F2F6F7' },
   centered: {
     flex: 1,
     justifyContent: 'center',

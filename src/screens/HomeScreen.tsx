@@ -104,10 +104,7 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2F6F7',
-  },
+  container: { paddingBottom: 20, flex: 1, backgroundColor: '#F2F6F7' },
   list: {
     paddingVertical: 10,
     flexGrow: 1,

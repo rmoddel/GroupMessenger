@@ -22,11 +22,12 @@ function App(): React.JSX.Element {
             headerStyle: {
               backgroundColor: '#fff',
             },
-            headerTintColor: '#333',
+            headerTintColor: '#152E38',
             headerTitleStyle: {
               fontWeight: '600',
             },
-            headerShadowVisible: true,
+            headerShadowVisible: false,
+            headerTitleAlign: 'center',
           }}
         >
           <Stack.Screen
@@ -37,7 +38,7 @@ function App(): React.JSX.Element {
           <Stack.Screen
             name="Contacts"
             component={ContactsScreen}
-            options={{ title: 'Select Contacts' }}
+            options={{ title: 'Choose contacts' }}
           />
           <Stack.Screen
             name="Group"
@@ -47,7 +48,7 @@ function App(): React.JSX.Element {
           <Stack.Screen
             name="Compose"
             component={ComposeScreen}
-            options={{ title: 'Compose Message' }}
+            options={{ title: 'New message' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

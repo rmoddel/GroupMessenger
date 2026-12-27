@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -10,7 +11,12 @@ import {
   ScrollView,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { Group, RootStackParamList, SendingProgress, DELAY_OPTIONS } from '../types';
+import {
+  Group,
+  RootStackParamList,
+  SendingProgress,
+  DELAY_OPTIONS,
+} from '../types';
 import { getGroup } from '../services/storage';
 import { sendBulkSms, requestSmsPermission } from '../services/sms';
 import { DelaySelector } from '../components/DelaySelector';
@@ -38,9 +44,6 @@ export function ComposeScreen() {
     try {
       const data = await getGroup(route.params.groupId);
       setGroup(data);
-      if (data) {
-        navigation.setOptions({ title: `Message ${data.name}` });
-      }
     } catch (err) {
       Alert.alert('Error', 'Failed to load group');
     } finally {
@@ -60,14 +63,18 @@ export function ComposeScreen() {
     if (!hasPermission) {
       Alert.alert(
         'Permission Required',
-        'SMS permission is required to send messages. Please grant permission in settings.'
+        'SMS permission is required to send messages. Please grant permission in settings.',
       );
       return;
     }
 
     Alert.alert(
       'Send Messages',
-      `Send "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}" to ${group.contacts.length} contacts with ${delay / 1000}s delay between each?`,
+      `Send "${message.substring(0, 50)}${
+        message.length > 50 ? '...' : ''
+      }" to ${group.contacts.length} contacts with ${
+        delay / 1000
+      }s delay between each?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -81,7 +88,7 @@ export function ComposeScreen() {
                 message,
                 delay,
                 setProgress,
-                cancelTokenRef.current
+                cancelTokenRef.current,
               );
 
               setProgress(null);
@@ -94,16 +101,20 @@ export function ComposeScreen() {
                   .map(r => r.contact.name)
                   .slice(0, 5)
                   .join(', ');
-                const moreCount = result.failed > 5 ? ` (+${result.failed - 5} more)` : '';
+                const moreCount =
+                  result.failed > 5 ? ` (+${result.failed - 5} more)` : '';
                 resultMessage += `\nFailed: ${result.failed}\n\nFailed contacts: ${failedNames}${moreCount}`;
               }
 
               if (cancelTokenRef.current.cancelled) {
-                Alert.alert('Cancelled', `Sending was cancelled.\n\n${resultMessage}`);
+                Alert.alert(
+                  'Cancelled',
+                  `Sending was cancelled.\n\n${resultMessage}`,
+                );
               } else {
                 Alert.alert(
                   result.failed > 0 ? 'Completed with Errors' : 'Success',
-                  resultMessage
+                  resultMessage,
                 );
               }
 
@@ -114,7 +125,7 @@ export function ComposeScreen() {
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -162,7 +173,11 @@ export function ComposeScreen() {
           </Text>
         )}
 
-        <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.cancelButton}
+          onPress={handleCancel}
+        >
           <Text style={styles.cancelButtonText}>Cancel</Text>
         </TouchableOpacity>
       </View>
@@ -170,45 +185,59 @@ export function ComposeScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
-      <View style={styles.infoBox}>
-        <Text style={styles.infoText}>
-          Sending to {group.contacts.length} contacts in "{group.name}"
-        </Text>
-      </View>
-
-      <View style={styles.inputContainer}>
-        <Text style={styles.label}>Your message:</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Type your message here..."
-          value={message}
-          onChangeText={setMessage}
-          multiline
-          textAlignVertical="top"
-        />
-        <Text style={styles.charCount}>{message.length} characters</Text>
-      </View>
-
-      <DelaySelector selectedDelay={delay} onSelect={setDelay} />
-
-      <TouchableOpacity
-        style={[styles.sendButton, !message.trim() && styles.sendButtonDisabled]}
-        onPress={handleSend}
-        disabled={!message.trim()}
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.sendButtonText}>Send Messages</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <View style={styles.infoBox}>
+          <Text style={styles.infoText}>
+            To · {group.name}
+            {'\n'}
+            {group.contacts.length} individual{' '}
+            {group.contacts.length === 1 ? 'text' : 'texts'}
+          </Text>
+        </View>
+
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Message</Text>
+          <TextInput
+            placeholderTextColor="#536674"
+            accessibilityLabel="Message"
+            style={styles.input}
+            placeholder="Write a message…"
+            value={message}
+            onChangeText={setMessage}
+            multiline
+            textAlignVertical="top"
+          />
+          <Text style={styles.charCount}>{message.length} characters</Text>
+        </View>
+
+        <DelaySelector selectedDelay={delay} onSelect={setDelay} />
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={[
+            styles.sendButton,
+            !message.trim() && styles.sendButtonDisabled,
+          ]}
+          onPress={handleSend}
+          disabled={!message.trim()}
+        >
+          <Text style={styles.sendButtonText}>Review &amp; send</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-    padding: 16,
+    backgroundColor: '#F2F6F7',
   },
+  body: { padding: 16 },
   centered: {
     flex: 1,
     justifyContent: 'center',
@@ -216,17 +245,17 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    color: '#666',
+    color: '#506371',
   },
   infoBox: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: '#DCF5EE',
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,
   },
   infoText: {
     fontSize: 14,
-    color: '#1565c0',
+    color: '#005C55',
   },
   inputContainer: {
     backgroundColor: '#fff',
@@ -237,26 +266,27 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#333',
+    color: '#152E38',
     marginBottom: 12,
   },
   input: {
+    color: '#152E38',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#85989E',
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    minHeight: 120,
-    backgroundColor: '#fafafa',
+    minHeight: 156,
+    backgroundColor: '#F8FAFA',
   },
   charCount: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: 14,
+    color: '#586D79',
     marginTop: 8,
     textAlign: 'right',
   },
   sendButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#006961',
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -264,7 +294,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   sendButtonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: '#657783',
   },
   sendButtonText: {
     color: '#fff',
@@ -276,12 +306,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F2F6F7',
   },
   progressTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: '#152E38',
     marginBottom: 32,
   },
   progressBar: {
@@ -294,16 +324,16 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#006961',
   },
   progressText: {
     fontSize: 18,
-    color: '#333',
+    color: '#152E38',
     marginBottom: 8,
   },
   currentContact: {
     fontSize: 14,
-    color: '#666',
+    color: '#506371',
     marginBottom: 32,
   },
   cancelButton: {

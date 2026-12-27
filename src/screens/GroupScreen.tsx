@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -62,7 +63,7 @@ export function GroupScreen() {
             navigation.goBack();
           },
         },
-      ]
+      ],
     );
   };
 
@@ -83,9 +84,29 @@ export function GroupScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerText}>{group.contacts.length} contacts in this group</Text>
+        <Text style={styles.headerText}>
+          {group.contacts.length}{' '}
+          {group.contacts.length === 1 ? 'recipient' : 'recipients'}
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Group options"
+          style={styles.deleteButton}
+          onPress={() =>
+            Alert.alert('Group options', group.name, [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Delete group',
+                style: 'destructive',
+                onPress: handleDelete,
+              },
+            ])
+          }
+        >
+          <Text style={styles.deleteButtonText}>•••</Text>
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -97,24 +118,21 @@ export function GroupScreen() {
 
       <View style={styles.buttonContainer}>
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.composeButton}
           onPress={() => navigation.navigate('Compose', { groupId: group.id })}
         >
-          <Text style={styles.composeButtonText}>Send Message to Group</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
-          <Text style={styles.deleteButtonText}>Delete Group</Text>
+          <Text style={styles.composeButtonText}>Write message</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F2F6F7',
   },
   centered: {
     flex: 1,
@@ -123,17 +141,20 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    color: '#666',
+    color: '#506371',
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
     backgroundColor: '#fff',
-    padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
   },
   headerText: {
     fontSize: 15,
-    color: '#666',
+    color: '#506371',
   },
   list: {
     flexGrow: 1,
@@ -145,11 +166,10 @@ const styles = StyleSheet.create({
     borderTopColor: '#eee',
   },
   composeButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: '#006961',
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginBottom: 12,
   },
   composeButtonText: {
     color: '#fff',
@@ -157,12 +177,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   deleteButton: {
+    minWidth: 48,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: 12,
     borderRadius: 8,
-    alignItems: 'center',
   },
   deleteButtonText: {
-    color: '#d32f2f',
+    color: '#006961',
     fontSize: 14,
     fontWeight: '500',
   },

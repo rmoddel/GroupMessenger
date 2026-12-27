@@ -8,65 +8,86 @@ interface Props {
 }
 
 export function DelaySelector({ selectedDelay, onSelect }: Props) {
+  const [open, setOpen] = React.useState(false);
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Delay between messages:</Text>
-      <View style={styles.options}>
-        {DELAY_OPTIONS.map(option => (
-          <TouchableOpacity
-            key={option.value}
-            style={[
-              styles.option,
-              selectedDelay === option.value && styles.optionSelected,
-            ]}
-            onPress={() => onSelect(option.value)}
-          >
-            <Text
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={styles.row}
+      >
+        <Text style={styles.label}>Delay between texts</Text>
+        <Text style={styles.value}>
+          {selectedDelay / 1000} sec {open ? '−' : '＋'}
+        </Text>
+      </TouchableOpacity>
+      {open && (
+        <View style={styles.options}>
+          {DELAY_OPTIONS.map(option => (
+            <TouchableOpacity
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selectedDelay === option.value }}
+              key={option.value}
               style={[
-                styles.optionText,
-                selectedDelay === option.value && styles.optionTextSelected,
+                styles.option,
+                selectedDelay === option.value && styles.optionSelected,
               ]}
+              onPress={() => onSelect(option.value)}
             >
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+              <Text
+                style={[
+                  styles.optionText,
+                  selectedDelay === option.value && styles.optionTextSelected,
+                ]}
+              >
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 16,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingHorizontal: 16,
   },
-  label: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 12,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 56,
   },
+  value: { fontSize: 16, fontWeight: '600', color: '#006961' },
+  label: { flexShrink: 1, fontSize: 16, fontWeight: '500', color: '#152E38' },
   options: {
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
   option: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#85989E',
     marginRight: 8,
     marginBottom: 8,
     backgroundColor: '#fff',
   },
   optionSelected: {
-    backgroundColor: '#2196F3',
-    borderColor: '#2196F3',
+    backgroundColor: '#006961',
+    borderColor: '#006961',
   },
   optionText: {
     fontSize: 14,
-    color: '#666',
+    color: '#506371',
   },
   optionTextSelected: {
     color: '#fff',

@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -31,7 +32,9 @@ export function ContactsScreen() {
   const [allContacts, setAllContacts] = useState<Contact[]>([]);
   const [labelMap, setLabelMap] = useState<Map<string, Contact[]>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [selectedContacts, setSelectedContacts] = useState<Set<string>>(new Set());
+  const [selectedContacts, setSelectedContacts] = useState<Set<string>>(
+    new Set(),
+  );
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showNameModal, setShowNameModal] = useState(false);
@@ -70,7 +73,7 @@ export function ContactsScreen() {
       const filtered = allContacts.filter(contact => {
         const nameMatch = contact.name.toLowerCase().includes(query);
         const labelMatch = contact.labels.some(label =>
-          label.toLowerCase().includes(query)
+          label.toLowerCase().includes(query),
         );
         return nameMatch || labelMatch;
       });
@@ -86,7 +89,7 @@ export function ContactsScreen() {
       labelMap.forEach((contacts, label) => {
         // Sort contacts within each section alphabetically
         const sortedContacts = [...contacts].sort((a, b) =>
-          a.name.localeCompare(b.name)
+          a.name.localeCompare(b.name),
         );
         sectionData.push({
           title: label,
@@ -131,7 +134,10 @@ export function ContactsScreen() {
 
   const openCreateModal = () => {
     if (selectedContacts.size === 0) {
-      Alert.alert('No Contacts Selected', 'Please select at least one contact.');
+      Alert.alert(
+        'No Contacts Selected',
+        'Please select at least one contact.',
+      );
       return;
     }
     setGroupName('');
@@ -171,7 +177,11 @@ export function ContactsScreen() {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={loadContacts}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.retryButton}
+          onPress={loadContacts}
+        >
           <Text style={styles.retryText}>Retry</Text>
         </TouchableOpacity>
       </View>
@@ -179,10 +189,11 @@ export function ContactsScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
       {/* Search Bar */}
       <View style={styles.searchContainer}>
         <TextInput
+          placeholderTextColor="#536674"
           style={styles.searchInput}
           placeholder="Search by name or label..."
           value={searchQuery}
@@ -192,6 +203,8 @@ export function ContactsScreen() {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
             style={styles.clearSearch}
             onPress={() => setSearchQuery('')}
           >
@@ -206,7 +219,11 @@ export function ContactsScreen() {
           <Text style={styles.selectionText}>
             {selectedContacts.size} selected
           </Text>
-          <TouchableOpacity onPress={clearSelection}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.link}
+            onPress={clearSelection}
+          >
             <Text style={styles.clearSelectionText}>Clear</Text>
           </TouchableOpacity>
         </View>
@@ -228,7 +245,11 @@ export function ContactsScreen() {
             <Text style={styles.sectionTitle}>
               {section.title} ({section.data.length})
             </Text>
-            <TouchableOpacity onPress={() => selectAllInSection(section)}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.link}
+              onPress={() => selectAllInSection(section)}
+            >
               <Text style={styles.selectAll}>Select All</Text>
             </TouchableOpacity>
           </View>
@@ -237,17 +258,21 @@ export function ContactsScreen() {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>
-              {searchQuery ? 'No contacts match your search' : 'No contacts found'}
+              {searchQuery
+                ? 'No contacts match your search'
+                : 'No contacts found'}
             </Text>
           </View>
         }
       />
 
       {selectedContacts.size > 0 && (
-        <TouchableOpacity style={styles.createButton} onPress={openCreateModal}>
-          <Text style={styles.createButtonText}>
-            Create Group ({selectedContacts.size} contacts)
-          </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.createButton}
+          onPress={openCreateModal}
+        >
+          <Text style={styles.createButtonText}>Name group</Text>
         </TouchableOpacity>
       )}
 
@@ -265,9 +290,10 @@ export function ContactsScreen() {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Create Group</Text>
             <Text style={styles.modalSubtitle}>
-              Enter a name for this group ({selectedContacts.size} contacts)
+              {selectedContacts.size} selected
             </Text>
             <TextInput
+              placeholderTextColor="#536674"
               style={styles.modalInput}
               placeholder="Group name"
               value={groupName}
@@ -277,12 +303,14 @@ export function ContactsScreen() {
             />
             <View style={styles.modalButtons}>
               <TouchableOpacity
+                accessibilityRole="button"
                 style={styles.modalCancelButton}
                 onPress={() => setShowNameModal(false)}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                accessibilityRole="button"
                 style={[
                   styles.modalCreateButton,
                   !groupName.trim() && styles.modalCreateButtonDisabled,
@@ -296,14 +324,14 @@ export function ContactsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F2F6F7',
   },
   centered: {
     flex: 1,
@@ -314,7 +342,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 16,
-    color: '#666',
+    color: '#506371',
   },
   errorText: {
     fontSize: 16,
@@ -325,7 +353,7 @@ const styles = StyleSheet.create({
   retryButton: {
     paddingHorizontal: 24,
     paddingVertical: 12,
-    backgroundColor: '#2196F3',
+    backgroundColor: '#006961',
     borderRadius: 8,
   },
   retryText: {
@@ -343,55 +371,61 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   searchInput: {
+    color: '#152E38',
+    minHeight: 48,
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F2F6F7',
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 16,
   },
+  link: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
   clearSearch: {
+    minWidth: 48,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginLeft: 8,
     padding: 8,
   },
   clearSearchText: {
     fontSize: 18,
-    color: '#999',
+    color: '#586D79',
   },
   selectionBar: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: '#DCF5EE',
     paddingHorizontal: 16,
-    paddingVertical: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   selectionText: {
     fontSize: 14,
-    color: '#1565c0',
+    color: '#005C55',
     fontWeight: '500',
   },
   clearSelectionText: {
     fontSize: 14,
-    color: '#1565c0',
+    color: '#005C55',
     fontWeight: '600',
   },
   sectionHeader: {
-    backgroundColor: '#e8e8e8',
+    backgroundColor: '#EDF3F5',
     paddingHorizontal: 16,
-    paddingVertical: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   sectionTitle: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: '#152E38',
   },
   selectAll: {
     fontSize: 14,
-    color: '#2196F3',
+    color: '#006961',
     fontWeight: '500',
   },
   emptyContainer: {
@@ -400,11 +434,11 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#666',
+    color: '#506371',
     textAlign: 'center',
   },
   createButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: '#006961',
     margin: 16,
     padding: 16,
     borderRadius: 12,
@@ -432,17 +466,18 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: '#152E38',
     marginBottom: 8,
   },
   modalSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: '#506371',
     marginBottom: 20,
   },
   modalInput: {
+    color: '#152E38',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#85989E',
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -450,6 +485,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   modalButtons: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'flex-end',
   },
@@ -460,16 +496,16 @@ const styles = StyleSheet.create({
   },
   modalCancelText: {
     fontSize: 16,
-    color: '#666',
+    color: '#506371',
   },
   modalCreateButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: '#006961',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
   },
   modalCreateButtonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: '#657783',
   },
   modalCreateText: {
     fontSize: 16,

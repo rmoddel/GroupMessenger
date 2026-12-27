@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback } from 'react';
 import {
   View,
@@ -29,7 +30,7 @@ export function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       loadGroups();
-    }, [loadGroups])
+    }, [loadGroups]),
   );
 
   const onRefresh = async () => {
@@ -52,13 +53,20 @@ export function HomeScreen() {
             loadGroups();
           },
         },
-      ]
+      ],
     );
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
       <FlatList
+        ListHeaderComponent={
+          groups.length ? (
+            <Text accessibilityRole="header" style={styles.heading}>
+              My groups · {groups.length}
+            </Text>
+          ) : null
+        }
         data={groups}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
@@ -74,27 +82,31 @@ export function HomeScreen() {
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No Groups Yet</Text>
+            <Text accessible={false} style={styles.mark}>
+              Aa
+            </Text>
+            <Text style={styles.emptyTitle}>Your first group</Text>
             <Text style={styles.emptyText}>
-              Tap the button below to browse your contacts and create a messaging group.
+              Choose contacts once, then send each person an individual text.
             </Text>
           </View>
         }
       />
       <TouchableOpacity
-        style={styles.fab}
+        accessibilityRole="button"
+        style={styles.action}
         onPress={() => navigation.navigate('Contacts')}
       >
-        <Text style={styles.fabText}>+</Text>
+        <Text style={styles.actionText}>＋ New group</Text>
       </TouchableOpacity>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F2F6F7',
   },
   list: {
     paddingVertical: 10,
@@ -109,34 +121,37 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: '#152E38',
     marginBottom: 12,
   },
   emptyText: {
     fontSize: 16,
-    color: '#666',
+    color: '#506371',
     textAlign: 'center',
     lineHeight: 24,
   },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#2196F3',
-    justifyContent: 'center',
+  action: {
+    margin: 16,
+    padding: 16,
+    borderRadius: 18,
+    backgroundColor: '#006961',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
   },
-  fabText: {
-    fontSize: 32,
-    color: '#fff',
-    marginTop: -2,
+  actionText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  heading: {
+    marginHorizontal: 20,
+    marginVertical: 12,
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#152E38',
+  },
+  mark: {
+    fontSize: 36,
+    color: '#006961',
+    backgroundColor: '#D5F4EA',
+    padding: 20,
+    borderRadius: 28,
+    overflow: 'hidden',
+    marginBottom: 20,
   },
 });

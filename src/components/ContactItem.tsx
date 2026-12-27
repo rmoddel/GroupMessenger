@@ -9,11 +9,18 @@ interface Props {
   showCheckbox?: boolean;
 }
 
-export function ContactItem({ contact, selected, onPress, showCheckbox = false }: Props) {
+export function ContactItem({
+  contact,
+  selected,
+  onPress,
+  showCheckbox = false,
+}: Props) {
   return (
     <TouchableOpacity
       style={[styles.item, selected && styles.selected]}
       onPress={onPress}
+      accessibilityRole={showCheckbox ? 'checkbox' : 'text'}
+      accessibilityState={showCheckbox ? { checked: !!selected } : undefined}
       disabled={!onPress}
     >
       {showCheckbox && (
@@ -49,21 +56,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   selected: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: '#DCF5EE',
   },
   checkbox: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#999',
+    borderColor: '#586D79',
     marginRight: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   checkboxSelected: {
-    backgroundColor: '#2196F3',
-    borderColor: '#2196F3',
+    backgroundColor: '#006961',
+    borderColor: '#006961',
   },
   checkmark: {
     color: '#fff',
@@ -76,11 +83,11 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#333',
+    color: '#152E38',
   },
   phone: {
     fontSize: 14,
-    color: '#666',
+    color: '#506371',
     marginTop: 2,
   },
   labels: {

@@ -1,3 +1,4 @@
+import { Icon, SearchField } from '../components/Controls';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import {
@@ -22,6 +23,7 @@ export function GroupScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const [group, setGroup] = useState<Group | null>(null);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -105,12 +107,27 @@ export function GroupScreen() {
             ])
           }
         >
-          <Text style={styles.deleteButtonText}>•••</Text>
+          <Icon name="more" />
         </TouchableOpacity>
       </View>
 
+      <View style={styles.search}>
+        <SearchField
+          label="Find group members"
+          value={query}
+          change={setQuery}
+        />
+      </View>
       <FlatList
-        data={group.contacts}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <Text style={styles.empty}>No matching members</Text>
+        }
+        data={group.contacts.filter(c =>
+          (c.name + ' ' + c.phoneNumber)
+            .toLowerCase()
+            .includes(query.toLowerCase().trim()),
+        )}
         keyExtractor={item => item.id}
         renderItem={({ item }) => <ContactItem contact={item} />}
         contentContainerStyle={styles.list}
@@ -122,6 +139,7 @@ export function GroupScreen() {
           style={styles.composeButton}
           onPress={() => navigation.navigate('Compose', { groupId: group.id })}
         >
+          <Icon name="write" color="#fff" />
           <Text style={styles.composeButtonText}>Write message</Text>
         </TouchableOpacity>
       </View>
@@ -163,6 +181,9 @@ const styles = StyleSheet.create({
     borderTopColor: '#eee',
   },
   composeButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
     backgroundColor: '#006961',
     padding: 16,
     borderRadius: 12,
@@ -181,9 +202,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
   },
-  deleteButtonText: {
-    color: '#006961',
-    fontSize: 14,
-    fontWeight: '500',
-  },
+  search: { marginHorizontal: 16 },
+  empty: { padding: 24, textAlign: 'center', color: '#506371' },
 });

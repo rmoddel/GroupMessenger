@@ -85,10 +85,25 @@ test('launch, choose two of three, then review only the failed recipient', async
   await press('Name group');
   await type('Group name', 'Test group');
   await press('Create');
+  await type('Find groups or people', 'Beta');
   await press('Test group');
   await press('Write message');
   await press('Choose recipients');
   await press('Gamma');
+  const selected = tree.root
+    .findAllByType(TouchableOpacity)
+    .filter(t => t.props.accessibilityRole === 'tab')
+    .pop()!;
+  await act(async () => {
+    selected.props.onPress();
+  });
+  expect(selected.props.accessibilityState.selected).toBe(true);
+  const checked = tree.root
+    .findAllByType(TouchableOpacity)
+    .filter(t => t.props.accessibilityRole === 'checkbox');
+  expect(checked.slice(-2).every(t => t.props.accessibilityState.checked)).toBe(
+    true,
+  );
   await press('Done');
   await type('Write a message…', 'Example');
   await press('Delay between texts');

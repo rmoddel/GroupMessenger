@@ -1,3 +1,4 @@
+import { Icon } from '../components/Controls';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { DELAY_OPTIONS } from '../types';
@@ -17,10 +18,10 @@ export function DelaySelector({ selectedDelay, onSelect }: Props) {
         onPress={() => setOpen(!open)}
         style={styles.row}
       >
+        <Icon name="timer" />
         <Text style={styles.label}>Delay between texts</Text>
-        <Text style={styles.value}>
-          {selectedDelay / 1000} sec {open ? '−' : '＋'}
-        </Text>
+        <Text style={styles.value}>{selectedDelay / 1000} sec</Text>
+        <Icon name="down" flip={open} />
       </TouchableOpacity>
       {open && (
         <View style={styles.options}>
@@ -58,13 +59,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   row: {
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 56,
   },
   value: { fontSize: 16, fontWeight: '600', color: '#006961' },
-  label: { flexShrink: 1, fontSize: 16, fontWeight: '500', color: '#152E38' },
+  label: { flex: 1, fontSize: 16, fontWeight: '500', color: '#152E38' },
   options: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -1,3 +1,4 @@
+import { Icon, SearchField } from '../components/Controls';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback } from 'react';
 import {
@@ -20,6 +21,14 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 export function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
   const [groups, setGroups] = useState<Group[]>([]);
+  const [query, setQuery] = useState('');
+  const filtered = groups.filter(
+    g =>
+      g.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+      g.contacts.some(c =>
+        c.name.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+  );
   const [refreshing, setRefreshing] = useState(false);
 
   const loadGroups = useCallback(async () => {
@@ -59,15 +68,25 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+      {(groups.length > 0 || !!query) && (
+        <View style={styles.search}>
+          <SearchField
+            label="Find groups or people"
+            value={query}
+            change={setQuery}
+          />
+        </View>
+      )}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           groups.length ? (
             <Text accessibilityRole="header" style={styles.heading}>
-              My groups · {groups.length}
+              {query.trim() ? 'Matches' : 'My groups'} · {filtered.length}
             </Text>
           ) : null
         }
-        data={groups}
+        data={filtered}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
           <GroupCard
@@ -81,15 +100,22 @@ export function HomeScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text accessible={false} style={styles.mark}>
-              Aa
-            </Text>
-            <Text style={styles.emptyTitle}>Your first group</Text>
-            <Text style={styles.emptyText}>
-              Choose contacts once, then send each person an individual text.
-            </Text>
-          </View>
+          query.trim() ? (
+            <View style={styles.empty}>
+              <Icon name="search" size={36} />
+              <Text style={styles.emptyTitle}>No matching groups</Text>
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <View style={styles.mark}>
+                <Icon name="bubble" size={42} color="white" />
+              </View>
+              <Text style={styles.emptyTitle}>Your first group</Text>
+              <Text style={styles.emptyText}>
+                Choose contacts once, then send each person an individual text.
+              </Text>
+            </View>
+          )
         }
       />
       <TouchableOpacity
@@ -97,7 +123,8 @@ export function HomeScreen() {
         style={styles.action}
         onPress={() => navigation.navigate('Contacts')}
       >
-        <Text style={styles.actionText}>＋ New group</Text>
+        <Icon name="plus" color="#fff" />
+        <Text style={styles.actionText}>New group</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -128,6 +155,9 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   action: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
     margin: 16,
     padding: 16,
     borderRadius: 18,
@@ -142,13 +172,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#152E38',
   },
+  search: { marginHorizontal: 16, marginTop: 6 },
   mark: {
-    fontSize: 36,
-    color: '#006961',
-    backgroundColor: '#D5F4EA',
-    padding: 20,
-    borderRadius: 28,
-    overflow: 'hidden',
+    backgroundColor: '#009688',
+    padding: 16,
+    borderRadius: 37,
     marginBottom: 20,
   },
 });

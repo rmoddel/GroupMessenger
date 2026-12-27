@@ -1,3 +1,4 @@
+import { Icon } from '../components/Controls';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Contact } from '../types';
@@ -27,7 +28,7 @@ export function ContactItem({
     >
       {showCheckbox && (
         <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
-          {selected && <Text style={styles.checkmark}>✓</Text>}
+          {selected && <Icon name="check" size={17} color="white" />}
         </View>
       )}
       <View style={styles.content}>
@@ -76,11 +77,6 @@ const styles = StyleSheet.create({
   checkboxSelected: {
     backgroundColor: '#006961',
     borderColor: '#006961',
-  },
-  checkmark: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: 'bold',
   },
   content: {
     flex: 1,

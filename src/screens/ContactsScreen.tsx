@@ -1,3 +1,4 @@
+import { SearchField } from '../components/Controls';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -75,12 +76,12 @@ export function ContactsScreen() {
         const labelMatch = contact.labels.some(label =>
           label.toLowerCase().includes(query),
         );
-        return nameMatch || labelMatch;
+        return nameMatch || labelMatch || contact.phoneNumber.includes(query);
       });
 
       if (filtered.length > 0) {
         sectionData.push({
-          title: `Search Results (${filtered.length})`,
+          title: 'Search results',
           data: filtered,
         });
       }
@@ -190,29 +191,13 @@ export function ContactsScreen() {
 
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
-        <TextInput
-          placeholderTextColor="#536674"
-          style={styles.searchInput}
-          placeholder="Search by name or label..."
+        <SearchField
+          label="Name, phone or label"
           value={searchQuery}
-          onChangeText={setSearchQuery}
-          autoCapitalize="none"
-          autoCorrect={false}
+          change={setSearchQuery}
         />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            style={styles.clearSearch}
-            onPress={() => setSearchQuery('')}
-          >
-            <Text style={styles.clearSearchText}>✕</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
+      </View>{' '}
       {/* Selection Info Bar */}
       {selectedContacts.size > 0 && (
         <View style={styles.selectionBar}>
@@ -228,8 +213,8 @@ export function ContactsScreen() {
           </TouchableOpacity>
         </View>
       )}
-
       <SectionList
+        keyboardShouldPersistTaps="handled"
         sections={sections}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
@@ -265,7 +250,6 @@ export function ContactsScreen() {
           </View>
         }
       />
-
       {selectedContacts.size > 0 && (
         <TouchableOpacity
           accessibilityRole="button"
@@ -275,7 +259,6 @@ export function ContactsScreen() {
           <Text style={styles.createButtonText}>Name group</Text>
         </TouchableOpacity>
       )}
-
       {/* Group Name Modal */}
       <Modal
         visible={showNameModal}
@@ -358,38 +341,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
   },
-  searchContainer: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  searchInput: {
-    color: '#152E38',
-    minHeight: 48,
-    flex: 1,
-    backgroundColor: '#F2F6F7',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
+  searchContainer: { marginHorizontal: 16 },
   link: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
-  clearSearch: {
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-    padding: 8,
-  },
-  clearSearchText: {
-    fontSize: 18,
-    color: '#586D79',
-  },
   selectionBar: {
     backgroundColor: '#DCF5EE',
     paddingHorizontal: 16,

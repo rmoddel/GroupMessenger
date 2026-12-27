@@ -1,3 +1,4 @@
+import { SearchField } from '../components/Controls';
 import React, { useState } from 'react';
 import {
   View,
@@ -6,7 +7,6 @@ import {
   Modal,
   FlatList,
   StyleSheet,
-  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Group } from '../types';
@@ -22,8 +22,10 @@ type Props = {
 export function Recipients({ group, chosen, change, receipt }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [only, setOnly] = useState(false);
   const close = () => {
     setOpen(false);
+    setOnly(false);
     setSearch('');
   };
   const toggle = (id: string) => {
@@ -60,14 +62,26 @@ export function Recipients({ group, chosen, change, receipt }: Props) {
               <Text style={s.action}>Done</Text>
             </TouchableOpacity>
           </View>
-          <TextInput
-            accessibilityLabel="Find recipients"
-            placeholder="Find by name or number"
-            placeholderTextColor="#506371"
-            style={s.search}
+          <SearchField
             value={search}
-            onChangeText={setSearch}
+            change={setSearch}
+            label="Find by name or number"
           />
+          <View style={s.tabs}>
+            {['All', 'Selected'].map((label, i) => (
+              <TouchableOpacity
+                key={label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: only === !!i }}
+                style={[s.tab, only === !!i && s.active]}
+                onPress={() => setOnly(!!i)}
+              >
+                <Text style={s.name}>
+                  {label} · {i ? chosen.size : group.contacts.length}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           <View style={s.tools}>
             <TouchableOpacity
               accessibilityRole="button"
@@ -92,13 +106,21 @@ export function Recipients({ group, chosen, change, receipt }: Props) {
           </View>
           <FlatList
             keyboardShouldPersistTaps="handled"
-            data={group.contacts.filter(c =>
-              (c.name + ' ' + c.phoneNumber)
-                .toLowerCase()
-                .includes(search.trim().toLowerCase()),
+            data={group.contacts.filter(
+              c =>
+                (!only || chosen.has(c.id)) &&
+                (c.name + ' ' + c.phoneNumber)
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase()),
             )}
             keyExtractor={c => c.id}
-            ListEmptyComponent={<Text style={s.note}>No matches</Text>}
+            ListEmptyComponent={
+              <Text style={s.note}>
+                {only && !chosen.size
+                  ? 'No recipients selected. Tap All to choose.'
+                  : 'No matches'}
+              </Text>
+            }
             renderItem={({ item }) => (
               <ContactItem
                 contact={item}
@@ -151,12 +173,18 @@ const s = StyleSheet.create({
     minWidth: 48,
     textAlign: 'center',
   },
-  search: {
-    backgroundColor: '#F2F6F7',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    minHeight: 48,
-    fontSize: 16,
-    color: '#152E38',
+  tabs: {
+    flexDirection: 'row',
+    backgroundColor: '#EDF3F5',
+    padding: 3,
+    borderRadius: 16,
   },
+  tab: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+  },
+  active: { backgroundColor: '#C1EBDD' },
 });

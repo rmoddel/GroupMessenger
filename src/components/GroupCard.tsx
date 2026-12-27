@@ -1,3 +1,4 @@
+import { Icon } from '../components/Controls';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Group } from '../types';
@@ -27,7 +28,7 @@ export function GroupCard({ group, onPress, onLongPress }: Props) {
           {group.contacts.length === 1 ? 'contact' : 'contacts'}
         </Text>
       </View>
-      <Text style={styles.arrow}>›</Text>
+      <Icon name="right" size={20} />
     </TouchableOpacity>
   );
 }
@@ -68,9 +69,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#506371',
     marginTop: 4,
-  },
-  arrow: {
-    fontSize: 24,
-    color: '#586D79',
   },
 });

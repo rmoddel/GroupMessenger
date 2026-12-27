@@ -1,3 +1,4 @@
+import { Icon } from '../components/Controls';
 import { Recipients } from '../components/Recipients';
 import {
   Receipt,
@@ -205,7 +206,15 @@ export function ComposeScreen() {
         <ScrollView contentContainerStyle={styles.progressContainer}>
           <Text style={styles.progressTitle}>Sending Messages...</Text>
 
-          <View style={styles.progressBar}>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityValue={{
+              min: 0,
+              max: progress.total,
+              now: progress.sent,
+            }}
+            style={styles.progressBar}
+          >
             <View
               style={[
                 styles.progressFill,
@@ -271,6 +280,7 @@ export function ComposeScreen() {
         onPress={handleSend}
         disabled={disabled}
       >
+        <Icon name="send" color="#fff" />
         <Text style={styles.sendButtonText}>
           {receipt ? 'Review & retry' : 'Review & send'}
         </Text>
@@ -320,6 +330,9 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   sendButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
     backgroundColor: '#006961',
     padding: 16,
     borderRadius: 12,

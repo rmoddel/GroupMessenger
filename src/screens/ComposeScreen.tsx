@@ -1,3 +1,11 @@
+import { Recipients } from '../components/Recipients';
+import {
+  Receipt,
+  readReceipt,
+  saveReceipt,
+  remaining,
+} from '../services/recovery';
+import { usePreventRemove } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -18,7 +26,11 @@ import {
   DELAY_OPTIONS,
 } from '../types';
 import { getGroup } from '../services/storage';
-import { sendBulkSms, requestSmsPermission } from '../services/sms';
+import {
+  CancelToken,
+  sendBulkSms,
+  requestSmsPermission,
+} from '../services/sms';
 import { DelaySelector } from '../components/DelaySelector';
 
 type RouteProps = RouteProp<RootStackParamList, 'Compose'>;
@@ -27,22 +39,37 @@ export function ComposeScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
   const [group, setGroup] = useState<Group | null>(null);
+  const [chosen, change] = useState(new Set<string>());
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [busy, setBusy] = useState(false);
+  usePreventRemove(busy, () =>
+    Alert.alert('Sending in progress', 'Cancel the send before leaving.'),
+  );
+  const recipients = group?.contacts.filter(c => chosen.has(c.id)) ?? [];
+
   const [message, setMessage] = useState('');
+  const disabled = busy || !message.trim() || !recipients.length;
   const [delay, setDelay] = useState(DELAY_OPTIONS[1].value); // Default 10 seconds
   const [progress, setProgress] = useState<SendingProgress | null>(null);
   const [loading, setLoading] = useState(true);
-  const cancelTokenRef = useRef({ cancelled: false });
+  const cancelTokenRef = useRef<CancelToken>({ cancelled: false });
 
   useEffect(() => {
     loadGroup();
     return () => {
       cancelTokenRef.current.cancelled = true;
+      cancelTokenRef.current.wake?.();
     };
   }, []);
 
   const loadGroup = async () => {
     try {
       const data = await getGroup(route.params.groupId);
+      if (data) {
+        const previous = await readReceipt(data.id);
+        setReceipt(previous);
+        change(remaining(data.contacts, previous));
+      }
       setGroup(data);
     } catch (err) {
       Alert.alert('Error', 'Failed to load group');
@@ -52,7 +79,7 @@ export function ComposeScreen() {
   };
 
   const handleSend = async () => {
-    if (!group) return;
+    if (!group || disabled) return;
 
     if (!message.trim()) {
       Alert.alert('Empty Message', 'Please enter a message to send.');
@@ -72,56 +99,75 @@ export function ComposeScreen() {
       'Send Messages',
       `Send "${message.substring(0, 50)}${
         message.length > 50 ? '...' : ''
-      }" to ${group.contacts.length} contacts with ${
+      }" to ${recipients.length} of ${group.contacts.length} in ${
+        group.name
+      } (${recipients
+        .slice(0, 3)
+        .map(c => c.name)
+        .join(', ')}${recipients.length > 3 ? '…' : ''}) with ${
         delay / 1000
-      }s delay between each?`,
+      }s delay between each?${
+        recipients.some(
+          c => receipt?.[c.id] === 'Sent' || receipt?.[c.id] === 'Unconfirmed',
+        )
+          ? '\nSome may already have this text. Send again?'
+          : ''
+      }`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Send',
           onPress: async () => {
+            setBusy(true);
             cancelTokenRef.current = { cancelled: false };
-
+            const record: Receipt = {};
+            for (const c of recipients) record[c.id] = 'Pending';
+            const reviewRemaining = () => {
+              setReceipt({ ...record });
+              change(remaining(group.contacts, record));
+            };
             try {
               const result = await sendBulkSms(
-                group.contacts,
+                recipients,
                 message,
                 delay,
                 setProgress,
                 cancelTokenRef.current,
+                async (contact, status) => {
+                  record[contact.id] = status;
+                  await saveReceipt(group.id, record);
+                },
               );
-
-              setProgress(null);
-
-              // Build result message
-              let resultMessage = `Sent: ${result.sent}`;
-              if (result.failed > 0) {
-                const failedNames = result.results
-                  .filter(r => !r.success)
-                  .map(r => r.contact.name)
-                  .slice(0, 5)
-                  .join(', ');
-                const moreCount =
-                  result.failed > 5 ? ` (+${result.failed - 5} more)` : '';
-                resultMessage += `\nFailed: ${result.failed}\n\nFailed contacts: ${failedNames}${moreCount}`;
-              }
-
-              if (cancelTokenRef.current.cancelled) {
+              if (result.sent === recipients.length) {
+                setReceipt(null);
+                change(new Set());
                 Alert.alert(
-                  'Cancelled',
-                  `Sending was cancelled.\n\n${resultMessage}`,
+                  'Sent',
+                  result.sent + ' sent',
+                  [{ text: 'Done', onPress: () => navigation.goBack() }],
+                  { cancelable: false },
                 );
               } else {
+                reviewRemaining();
                 Alert.alert(
-                  result.failed > 0 ? 'Completed with Errors' : 'Success',
-                  resultMessage,
+                  'Send incomplete',
+                  result.sent +
+                    ' sent · ' +
+                    result.failed +
+                    ' failed · ' +
+                    (recipients.length - result.results.length) +
+                    ' pending. Review the remaining recipients before retrying.',
                 );
               }
-
-              navigation.goBack();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to send messages');
+            } catch {
+              reviewRemaining();
+              Alert.alert(
+                'Sending interrupted',
+                'Review recipients before retrying. Progress may not have been saved.',
+              );
+            } finally {
               setProgress(null);
+              setBusy(false);
             }
           },
         },
@@ -131,6 +177,7 @@ export function ComposeScreen() {
 
   const handleCancel = () => {
     cancelTokenRef.current.cancelled = true;
+    cancelTokenRef.current.wake?.();
   };
 
   if (loading) {
@@ -190,15 +237,12 @@ export function ComposeScreen() {
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.infoBox}>
-          <Text style={styles.infoText}>
-            To · {group.name}
-            {'\n'}
-            {group.contacts.length} individual{' '}
-            {group.contacts.length === 1 ? 'text' : 'texts'}
-          </Text>
-        </View>
-
+        <Recipients
+          group={group}
+          receipt={receipt}
+          chosen={chosen}
+          change={change}
+        />
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Message</Text>
           <TextInput
@@ -218,14 +262,13 @@ export function ComposeScreen() {
 
         <TouchableOpacity
           accessibilityRole="button"
-          style={[
-            styles.sendButton,
-            !message.trim() && styles.sendButtonDisabled,
-          ]}
+          style={[styles.sendButton, disabled && styles.sendButtonDisabled]}
           onPress={handleSend}
-          disabled={!message.trim()}
+          disabled={disabled}
         >
-          <Text style={styles.sendButtonText}>Review &amp; send</Text>
+          <Text style={styles.sendButtonText}>
+            {receipt ? 'Review & retry' : 'Review & send'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -247,21 +290,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#506371',
   },
-  infoBox: {
-    backgroundColor: '#DCF5EE',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  infoText: {
-    fontSize: 14,
-    color: '#005C55',
-  },
   inputContainer: {
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   label: {
     fontSize: 16,
@@ -276,7 +309,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    minHeight: 156,
+    minHeight: 120,
     backgroundColor: '#F8FAFA',
   },
   charCount: {
@@ -290,7 +323,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: 12,
     marginBottom: 32,
   },
   sendButtonDisabled: {
@@ -320,7 +353,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#e0e0e0',
     borderRadius: 4,
     overflow: 'hidden',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   progressFill: {
     height: '100%',

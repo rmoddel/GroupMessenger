@@ -14,17 +14,32 @@ export async function requestSmsPermission(): Promise<boolean> {
         title: 'SMS Permission',
         message: 'This app needs permission to send SMS messages.',
         buttonPositive: 'OK',
-      }
+      },
     );
     return granted === PermissionsAndroid.RESULTS.GRANTED;
   }
   return false;
 }
 
+export type CancelToken = { cancelled: boolean; wake?: () => void };
+
+function wait(ms: number, token: CancelToken) {
+  return new Promise<void>(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      token.wake = undefined;
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    token.wake = finish;
+  });
+}
+
 async function sendSmsWithRetry(
   phoneNumber: string,
   message: string,
-  retries: number = 0
+  token: CancelToken,
+  retries: number = 0,
 ): Promise<{ success: boolean; error?: string }> {
   try {
     await SmsModule.sendSms(phoneNumber, message);
@@ -39,9 +54,10 @@ async function sendSmsWithRetry(
         errorMessage.includes('No service') ||
         errorMessage.includes('Radio off');
 
-      if (shouldRetry) {
-        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
-        return sendSmsWithRetry(phoneNumber, message, retries + 1);
+      if (shouldRetry && !token.cancelled) {
+        await wait(RETRY_DELAY, token);
+        if (token.cancelled) return { success: false, error: errorMessage };
+        return sendSmsWithRetry(phoneNumber, message, token, retries + 1);
       }
     }
 
@@ -61,7 +77,11 @@ export async function sendBulkSms(
   message: string,
   delayMs: number,
   onProgress: (progress: SendingProgress) => void,
-  cancelToken: { cancelled: boolean }
+  cancelToken: CancelToken,
+  checkpoint?: (
+    contact: Contact,
+    status: 'Unconfirmed' | 'Failed' | 'Sent' | 'Pending',
+  ) => Promise<void>,
 ): Promise<{ sent: number; failed: number; results: SendResult[] }> {
   const hasPermission = await requestSmsPermission();
   if (!hasPermission) {
@@ -100,8 +120,14 @@ export async function sendBulkSms(
     const cleanPhone = contact.phoneNumber.replace(/[\s\-\(\)]/g, '');
 
     // Send with retry logic
-    const result = await sendSmsWithRetry(cleanPhone, message);
+    await checkpoint?.(contact, 'Unconfirmed');
+    if (cancelToken.cancelled) {
+      await checkpoint?.(contact, 'Pending');
+      break;
+    }
+    const result = await sendSmsWithRetry(cleanPhone, message, cancelToken);
 
+    await checkpoint?.(contact, result.success ? 'Sent' : 'Failed');
     if (result.success) {
       sent++;
       results.push({ contact, success: true });
@@ -121,7 +147,7 @@ export async function sendBulkSms(
 
     // Wait for delay before next message (unless this is the last one or cancelled)
     if (i < contacts.length - 1 && !cancelToken.cancelled) {
-      await new Promise(resolve => setTimeout(resolve, delayMs));
+      await wait(delayMs, cancelToken);
     }
   }
 
@@ -137,7 +163,10 @@ export async function sendBulkSms(
 }
 
 // Open SMS app with pre-filled message (for single message or manual sending)
-export async function openSmsApp(phoneNumber: string, message: string): Promise<boolean> {
+export async function openSmsApp(
+  phoneNumber: string,
+  message: string,
+): Promise<boolean> {
   try {
     await SmsModule.openSmsApp(phoneNumber, message);
     return true;

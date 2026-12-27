@@ -4,6 +4,7 @@ import { Contact } from '../types';
 
 interface Props {
   contact: Contact;
+  status?: string;
   selected?: boolean;
   onPress?: () => void;
   showCheckbox?: boolean;
@@ -11,6 +12,7 @@ interface Props {
 
 export function ContactItem({
   contact,
+  status,
   selected,
   onPress,
   showCheckbox = false,
@@ -30,7 +32,10 @@ export function ContactItem({
       )}
       <View style={styles.content}>
         <Text style={styles.name}>{contact.name}</Text>
-        <Text style={styles.phone}>{contact.phoneNumber}</Text>
+        <Text style={styles.phone}>
+          {contact.phoneNumber}
+          {status ? ' · ' + status : ''}
+        </Text>
         {contact.labels.length > 0 && (
           <View style={styles.labels}>
             {contact.labels.slice(0, 3).map((label, i) => (

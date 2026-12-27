@@ -1,7 +1,8 @@
 import React from 'react';
 import { AppRegistry, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
-import { sendBulkSms } from '../src/services/sms';
+import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { readReceipt, remaining, saveReceipt } from '../src/services/recovery';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -15,17 +16,30 @@ jest.mock('../src/services/contacts', () => ({
     new Map([
       [
         'All Contacts',
-        [{ id: '1', name: 'Sample', phoneNumber: '000', labels: [] }],
+        ['Alpha', 'Beta', 'Gamma'].map((name, i) => ({
+          id: String(i),
+          name,
+          phoneNumber: '000' + i,
+          labels: [],
+        })),
       ],
     ]),
 }));
-jest.mock('../src/services/sms', () => ({
-  requestSmsPermission: async () => true,
-  sendBulkSms: jest.fn(),
-}));
 jest.setTimeout(60000);
 
-test('launch, create a group, and review a text without sending', async () => {
+test('launch, choose two of three, then review only the failed recipient', async () => {
+  const send = jest
+    .fn()
+    .mockResolvedValueOnce('sent')
+    .mockRejectedValueOnce(new Error('Rejected'));
+  NativeModules.SmsModule = { sendSms: send };
+  Object.defineProperty(Platform, 'OS', {
+    value: 'android',
+    configurable: true,
+  });
+  jest
+    .spyOn(PermissionsAndroid, 'request')
+    .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   let tree!: ReactTestRenderer;
   const register = jest.spyOn(AppRegistry, 'registerComponent');
@@ -39,6 +53,8 @@ test('launch, create a group, and review a text without sending', async () => {
     act(async () => {
       const target = tree.root
         .findAllByType(TouchableOpacity)
+        .reverse()
+        .filter(t => typeof t.props.onPress === 'function')
         .find(
           t =>
             t.findAll(
@@ -58,12 +74,15 @@ test('launch, create a group, and review a text without sending', async () => {
         .props.onChangeText(value);
     });
   await press('New group');
-  await press('Sample');
+  await press('Select All');
   await press('Name group');
   await type('Group name', 'Test group');
   await press('Create');
   await press('Test group');
   await press('Write message');
+  await press('Choose recipients');
+  await press('Gamma');
+  await press('Done');
   await type('Write a message…', 'Example');
   await press('Delay between texts');
   await press('30 sec');
@@ -73,7 +92,45 @@ test('launch, create a group, and review a text without sending', async () => {
     expect.stringContaining('30s delay'),
     expect.any(Array),
   );
-  expect(sendBulkSms).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+  const confirm = alert.mock.calls[0][2]![1].onPress!;
+  jest.useFakeTimers();
+  await act(async () => {
+    const completion = confirm();
+    await jest.advanceTimersByTimeAsync(31000);
+    await completion;
+  });
+  jest.useRealTimers();
+  expect(send.mock.calls).toEqual([
+    ['0000', 'Example'],
+    ['0001', 'Example'],
+  ]);
+  await press('Review');
+  expect(alert.mock.calls[alert.mock.calls.length - 1]?.[1]).toContain(
+    '1 of 3 in Test group (Beta)',
+  );
+  expect(send).toHaveBeenCalledTimes(2);
   await act(async () => tree.unmount());
   alert.mockRestore();
+});
+
+test('reopening excludes sent and uncertain recipients and clears a completed receipt', async () => {
+  const contacts = ['a', 'b', 'c', 'd', 'e'].map(id => ({
+    id,
+    name: id,
+    phoneNumber: '000',
+    labels: [],
+  }));
+  await saveReceipt('test', {
+    a: 'Sent',
+    b: 'Failed',
+    c: 'Unconfirmed',
+    d: 'Pending',
+  });
+  expect([...remaining(contacts, await readReceipt('test'))]).toEqual([
+    'b',
+    'd',
+  ]);
+  await saveReceipt('test', { b: 'Sent', d: 'Sent' });
+  expect(await readReceipt('test')).toBeNull();
 });

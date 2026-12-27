@@ -28,6 +28,7 @@ export async function getGroup(id: string): Promise<Group | null> {
 }
 
 export async function deleteGroup(id: string): Promise<void> {
+  await AsyncStorage.removeItem('@remaining:' + id);
   const groups = await getGroups();
   const filtered = groups.filter(g => g.id !== id);
   await AsyncStorage.setItem(GROUPS_KEY, JSON.stringify(filtered));
